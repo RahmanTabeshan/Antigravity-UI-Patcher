@@ -33,13 +33,11 @@
 
 ## ✨ Highlights
 
-| Feature | Description |
-| :--- | :--- |
-| 🎯 **Global Font + Scoped Chat Sizing** | Applies your chosen font across **Antigravity** (preserving code blocks, inline code, embedded editor, terminal, and icons), while limiting font size (`8px`–`72px`) and line height (`1.2`–`2.4`) strictly to the conversation window. |
-| ⚖️ **Live Font Weight Selection** | Preview and select available font weights (`Regular`, `Medium`, `SemiBold`, `Bold`) directly inside the live conversation preview. |
-| ↔️ **Split Conversation & Input Direction** | Choose `Default`, smart bidirectional `Auto (dir="auto")`, or `RTL` independently for the **conversation pane** and **chat input box**, keeping code blocks LTR. |
-| 🔄 **Update & Process Checks** | Automatically detects when a re-patch is needed, checks GitHub Releases for newer tool versions, and blocks patching while **Antigravity** is running. |
-| 🛡️ **Safe Backup & One-Click Restore** | Creates a backup prior to patching and supports restoring the original state at any time. |
+- 🎯 **Global Font + Scoped Chat Sizing:** Applies your chosen font across **Antigravity** (preserving code blocks, inline code, embedded editor, terminal, and icons), while limiting font size (`8px`–`72px`) and line height (`1.2`–`2.4`) strictly to the conversation window.
+- ⚖️ **Live Font Weight Selection:** Preview and select available font weights (`Regular`, `Medium`, `SemiBold`, `Bold`) directly inside the live conversation preview.
+- ↔️ **Split Conversation & Input Direction:** Choose `Default`, smart bidirectional `Auto (dir="auto")`, or `RTL` independently for the **conversation pane** and **chat input box**, keeping code blocks LTR.
+- 🔄 **Update & Process Checks:** Automatically detects when a re-patch is needed, checks GitHub Releases for newer tool versions, and blocks patching while **Antigravity** is running.
+- 🛡️ **Safe Backup & One-Click Restore:** Creates a backup prior to patching and supports restoring the original state at any time.
 
 > [!IMPORTANT]
 > **Note:** After every update of **Antigravity**, you need to re-run the patch.
@@ -51,11 +49,8 @@
 > [!NOTE]
 > **Mandatory Prerequisite:** **[Node.js](https://nodejs.org/) v18 or higher** must be installed on your machine.
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
 ### 📦 Option 1: Portable Package ZIP
+
 *No `npm install` or internet required during patching — required packages come pre-bundled.*
 
 1. Make sure **Node.js 18+** is installed.
@@ -63,10 +58,8 @@
 3. Close **Antigravity** completely.
 4. Double-click `Antigravity-UI-Patcher.vbs` (or run `npm run gui`).
 
-</td>
-<td width="50%" valign="top">
-
 ### 💻 Option 2: Run from Source
+
 *If required dependencies are missing, the tool asks for your permission before installing them.*
 
 ```bash
@@ -77,10 +70,6 @@ npm run gui
 ```
 
 > On Windows, you can launch directly by double-clicking `Antigravity-UI-Patcher.vbs`.
-
-</td>
-</tr>
-</table>
 
 ---
 
