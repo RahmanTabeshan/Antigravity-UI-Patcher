@@ -911,7 +911,7 @@ ${guiFontFaces}
           <button type="button" class="link-btn" onclick="togglePathEditor()">تغییر مسیر</button>
         </div>
       </div>
-      <div class="status-hint">⚠️ توجه: پس از هر بار آپدیت برنامه اصلی Antigravity، پچ فونت حذف می‌شود و باید دوباره «آپدیت پچ و ذخیره» را اجرا کنید.</div>
+      <div class="status-hint">⚠️ توجه: پس از هر بار آپدیت برنامه اصلی Antigravity، باید دوباره پچ را اجرا کنید.</div>
       <div id="pkgMissingBar" class="pkg-missing-bar">
         <span>📦 پکیج <code>@electron/asar</code> روی پوشه نصب نیست (نیازمند Node.js است). با اجازه شما همین الان نصب می‌شود.</span>
         <button type="button" class="link-btn" onclick="askConfirm('install')">نصب پکیج</button>

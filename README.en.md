@@ -2,20 +2,20 @@
 
 [نسخه فارسی (README.md)](README.md)
 
-A lightweight local tool to customize Persian/Arabic UI typography and chat direction in **Antigravity IDE** via safe `app.asar` patching (with automatic backup and one-click restore), featuring both a local Web GUI and a CLI.
+A lightweight local tool to customize Persian/Arabic UI typography and chat direction in the **Antigravity desktop app** (with automatic backup and one-click restore), featuring both a local Web GUI and a CLI.
 
 ![Antigravity Font Manager GUI](docs/gui-preview.png)
 
 ## Features
 
-- **Global UI Font + Conversation-Only Sizing & Line Height:** Applies your chosen font family across the Antigravity interface (while preserving code blocks, inline code, Monaco Editor, terminal, and icons), and scopes custom font size (`8px`–`72px`) and line height (`1.2`–`2.4`) strictly to the conversation window.
+- **Global UI Font + Conversation-Only Sizing & Line Height:** Applies your chosen font family across the Antigravity desktop interface (while preserving code blocks, inline code, embedded editor, terminal, and icons), and scopes custom font size (`8px`–`72px`) and line height (`1.2`–`2.4`) strictly to the conversation window.
 - **Live Font Weight Preview & Selection:** Inspect and select all available weights (`Regular`, `Medium`, `SemiBold`, `Bold`, etc.) directly inside the live preview (`--weight` in CLI).
 - **Independent Conversation & Input Direction (`LTR` / `Auto` / `RTL`):** Set `Default`, smart bidirectional `Auto (dir="auto")`, or `RTL` separately for the conversation pane and the chat input box while keeping code blocks LTR.
-- **Update Checker & Process Lock Protection:** Automatically detects `app.asar` changes after Antigravity updates (`patchedAsarSize`), includes an in-GUI GitHub Releases update checker for the tool itself, and blocks patch/restore operations while `Antigravity` is running.
-- **Safe Backup & Restore:** Creates `app.asar.backup` before patching and supports full restoration at any time.
+- **Update Detection & Running Check:** Automatically detects when a re-patch is required, includes an in-GUI GitHub Releases update checker for the tool itself, and prevents patching while the **Antigravity** app is running.
+- **Safe Backup & Restore:** Saves a backup before patching and supports full one-click restoration at any time.
 
 > [!IMPORTANT]
-> **Note on Antigravity Updates:** Whenever the main **Antigravity** application updates itself, `app.asar` is replaced and the font patch is cleared. Simply re-run **Update Patch & Save** in the GUI (or `node font-patcher.js`) after updating Antigravity.
+> **Note:** After every update of the **Antigravity** desktop app, you need to re-run the patch.
 
 ---
 
@@ -24,8 +24,8 @@ A lightweight local tool to customize Persian/Arabic UI typography and chat dire
 > [!IMPORTANT]
 > **Mandatory Prerequisite:** **[Node.js](https://nodejs.org/) v18 or higher** must be installed on your system.
 
-### Option 1: Portable Package ZIP (Pre-bundled `@electron/asar`, no `npm install` needed)
-If you downloaded `Antigravity-UI-Patcher-v...-portable.zip` from Releases (lightweight archive without `node.exe`, with `@electron/asar` pre-installed for offline use):
+### Option 1: Portable Package ZIP (Pre-bundled dependencies, no `npm install` needed)
+If you downloaded `Antigravity-UI-Patcher-v...-portable.zip` from Releases (lightweight archive without `node.exe`, with required packages pre-installed for offline use):
 1. Ensure **Node.js 18+** is installed on your machine.
 2. Extract the ZIP archive and **close Antigravity completely**.
 3. Double-click `Antigravity-UI-Patcher.vbs` on Windows (or run `npm run gui`).
@@ -34,10 +34,10 @@ If you downloaded `Antigravity-UI-Patcher-v...-portable.zip` from Releases (ligh
 ```bash
 git clone https://github.com/RahmanTabeshan/Antigravity-UI-Patcher.git
 cd Antigravity-UI-Patcher
-npm install   # optional: if skipped, the tool asks permission before installing @electron/asar
+npm install   # optional: if skipped, the tool asks permission before installing the required package
 npm run gui
 ```
-> If you launch `Antigravity-UI-Patcher.vbs` or `node font-patcher.js` without running `npm install`, the tool detects that `@electron/asar` is missing and asks your permission before installing it via npm (CLI also supports `--yes` or `--use-npx`).
+> If you launch `Antigravity-UI-Patcher.vbs` or `node font-patcher.js` without running `npm install`, the tool prompts for permission to install the required package before patching (CLI also supports `--yes` or `--use-npx`).
 
 ---
 
@@ -53,7 +53,7 @@ node font-patcher.js --status
 # Apply font, weight, size, line-height, and auto bidirectional layout
 node font-patcher.js --font=Vazirmatn --weight=500 --size=15 --line-height=1.65 --rtl=auto --input-rtl=auto
 
-# Restore original app.asar from backup
+# Restore original Antigravity state from backup
 node font-patcher.js --restore
 
 # Show tool version and patch schema version
@@ -86,7 +86,7 @@ To add your own licensed font (e.g., commercial fonts you own a license for), pl
 # Run syntax checks and full integration tests
 npm test
 
-# Build lightweight offline-ready ZIP (pre-bundled @electron/asar) inside release/
+# Build lightweight offline-ready ZIP (pre-bundled package) inside release/
 npm run build:portable
 ```
 
