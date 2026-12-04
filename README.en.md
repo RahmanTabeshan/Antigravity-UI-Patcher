@@ -1,47 +1,112 @@
-# Antigravity Font Manager (`antigravity-font-manager`)
+<div align="center">
 
-[نسخه فارسی (README.md)](README.md)
+# 🎨 Antigravity UI Patcher
 
-A lightweight local tool to customize Persian/Arabic UI typography and chat direction in the **Antigravity desktop app** (with automatic backup and one-click restore), featuring both a local Web GUI and a CLI.
+### Persian/Arabic Typography, Sizing, Line-Height & Bidirectional Layout Manager for **Antigravity**
 
-![Antigravity Font Manager GUI](docs/gui-preview.png)
+<p>
+  <a href="README.md">
+    <img src="https://img.shields.io/badge/Language-%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-1e293b?style=for-the-badge" alt="نسخه فارسی" />
+  </a>
+  &nbsp;
+  <img src="https://img.shields.io/badge/English-Active-0ea5e9?style=for-the-badge" alt="English Active" />
+  &nbsp;
+  <a href="https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest">
+    <img src="https://img.shields.io/badge/Download-Portable_ZIP-22c55e?style=for-the-badge" alt="Download Portable ZIP" />
+  </a>
+</p>
 
-## Features
+<p>
+  <img src="https://img.shields.io/badge/Version-v1.9.2-38bdf8?style=flat-square" alt="Version v1.9.2" />
+  <img src="https://img.shields.io/badge/Node.js-18+-22c55e?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 18+" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-64748b?style=flat-square" alt="Platforms" />
+  <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License MIT" />
+</p>
 
-- **Global UI Font + Conversation-Only Sizing & Line Height:** Applies your chosen font family across the Antigravity desktop interface (while preserving code blocks, inline code, embedded editor, terminal, and icons), and scopes custom font size (`8px`–`72px`) and line height (`1.2`–`2.4`) strictly to the conversation window.
-- **Live Font Weight Preview & Selection:** Inspect and select all available weights (`Regular`, `Medium`, `SemiBold`, `Bold`, etc.) directly inside the live preview (`--weight` in CLI).
-- **Independent Conversation & Input Direction (`LTR` / `Auto` / `RTL`):** Set `Default`, smart bidirectional `Auto (dir="auto")`, or `RTL` separately for the conversation pane and the chat input box while keeping code blocks LTR.
-- **Update Detection & Running Check:** Automatically detects when a re-patch is required, includes an in-GUI GitHub Releases update checker for the tool itself, and prevents patching while the **Antigravity** app is running.
-- **Safe Backup & Restore:** Saves a backup before patching and supports full one-click restoration at any time.
+<br />
 
-> [!IMPORTANT]
-> **Note:** After every update of the **Antigravity** desktop app, you need to re-run the patch.
+<img src="docs/gui-preview.png" alt="Antigravity UI Patcher GUI Preview" width="880" />
+
+</div>
 
 ---
 
-## Prerequisites & Quick Start
+## ✨ Highlights
+
+| Feature | Description |
+| :--- | :--- |
+| 🎯 **Global Font + Scoped Chat Sizing** | Applies your chosen font across **Antigravity** (preserving code blocks, inline code, embedded editor, terminal, and icons), while limiting font size (`8px`–`72px`) and line height (`1.2`–`2.4`) strictly to the conversation window. |
+| ⚖️ **Live Font Weight Selection** | Preview and select available font weights (`Regular`, `Medium`, `SemiBold`, `Bold`) directly inside the live conversation preview. |
+| ↔️ **Split Conversation & Input Direction** | Choose `Default`, smart bidirectional `Auto (dir="auto")`, or `RTL` independently for the **conversation pane** and **chat input box**, keeping code blocks LTR. |
+| 🔄 **Update & Process Checks** | Automatically detects when a re-patch is needed, checks GitHub Releases for newer tool versions, and blocks patching while **Antigravity** is running. |
+| 🛡️ **Safe Backup & One-Click Restore** | Creates a backup prior to patching and supports restoring the original state at any time. |
 
 > [!IMPORTANT]
-> **Mandatory Prerequisite:** **[Node.js](https://nodejs.org/) v18 or higher** must be installed on your system.
+> **Note:** After every update of **Antigravity**, you need to re-run the patch.
 
-### Option 1: Portable Package ZIP (Pre-bundled dependencies, no `npm install` needed)
-If you downloaded `Antigravity-UI-Patcher-v...-portable.zip` from Releases (lightweight archive without `node.exe`, with required packages pre-installed for offline use):
-1. Ensure **Node.js 18+** is installed on your machine.
-2. Extract the ZIP archive and **close Antigravity completely**.
-3. Double-click `Antigravity-UI-Patcher.vbs` on Windows (or run `npm run gui`).
+---
 
-### Option 2: Run from Source (Consent-Prompt Install or `npx`)
+## 🚀 Prerequisites & Quick Start
+
+> [!NOTE]
+> **Mandatory Prerequisite:** **[Node.js](https://nodejs.org/) v18 or higher** must be installed on your machine.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 📦 Option 1: Portable Package ZIP
+*No `npm install` or internet required during patching — required packages come pre-bundled.*
+
+1. Make sure **Node.js 18+** is installed.
+2. Download and extract `Antigravity-UI-Patcher-v...-portable.zip` from [Releases](https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest).
+3. Close **Antigravity** completely.
+4. Double-click `Antigravity-UI-Patcher.vbs` (or run `npm run gui`).
+
+</td>
+<td width="50%" valign="top">
+
+### 💻 Option 2: Run from Source
+*If required dependencies are missing, the tool asks for your permission before installing them.*
+
 ```bash
 git clone https://github.com/RahmanTabeshan/Antigravity-UI-Patcher.git
 cd Antigravity-UI-Patcher
-npm install   # optional: if skipped, the tool asks permission before installing the required package
+npm install   # optional
 npm run gui
 ```
-> If you launch `Antigravity-UI-Patcher.vbs` or `node font-patcher.js` without running `npm install`, the tool prompts for permission to install the required package before patching (CLI also supports `--yes` or `--use-npx`).
+
+> On Windows, you can launch directly by double-clicking `Antigravity-UI-Patcher.vbs`.
+
+</td>
+</tr>
+</table>
 
 ---
 
-## CLI Usage
+## 🔤 Bundled & Custom Fonts
+
+All 8 bundled font families are free and open-source under the **SIL Open Font License 1.1**:
+
+| Font | Available Weights | Style Notes |
+| :--- | :--- | :--- |
+| ⭐ **Vazirmatn** | `400, 500, 600, 700` | Clean, balanced standard for Persian UI & reading |
+| **Estedad** | `400, 500, 600, 700` | Modern structured sans-serif |
+| **IBMPlexSansArabic** | `400, 500, 600, 700` | Crisp, technical aesthetic pairing seamlessly with Latin text |
+| **Mikhak** | `400, 500, 600, 700` | Contemporary geometric Persian UI design |
+| **NotoSansArabic** | `400, 500, 600, 700` | Google's clean pan-script typography |
+| **Sahel** | `400, 600, 700` | Friendly humanist feel for long conversations |
+| **Samim** | `400, 500, 700` | Simple, warm UI sans-serif |
+| **Shabnam** | `400, 500, 700` | Compact and legible at small sizes |
+
+> 💡 To use your own licensed font, place its `.ttf` or `.otf` files inside `fonts/<FontName>/` and click **Update (`به‌روزرسانی`)** in the GUI.
+
+---
+
+<details>
+<summary><b>⌨️ CLI Reference & Portable Packaging</b></summary>
+
+<br />
 
 ```bash
 # List bundled fonts and available weights
@@ -53,43 +118,29 @@ node font-patcher.js --status
 # Apply font, weight, size, line-height, and auto bidirectional layout
 node font-patcher.js --font=Vazirmatn --weight=500 --size=15 --line-height=1.65 --rtl=auto --input-rtl=auto
 
-# Restore original Antigravity state from backup
+# Restore original Antigravity state
 node font-patcher.js --restore
 
-# Show tool version and patch schema version
+# Show tool version
 node font-patcher.js --version
+
+# Show all CLI flags
+node font-patcher.js --help
 ```
 
-Run `node font-patcher.js --help` for the complete list of options.
-
----
-
-## Bundled Fonts & Custom Fonts
-
-All bundled fonts are free and open-source under the **SIL Open Font License 1.1**:
-- **Vazirmatn** (`400, 500, 600, 700`)
-- **Estedad** (`400, 500, 600, 700`)
-- **IBMPlexSansArabic** (`400, 500, 600, 700`)
-- **Mikhak** (`400, 500, 600, 700`)
-- **NotoSansArabic** (`400, 500, 600, 700`)
-- **Sahel** (`400, 600, 700`)
-- **Samim** (`400, 500, 700`)
-- **Shabnam** (`400, 500, 700`)
-
-To add your own licensed font (e.g., commercial fonts you own a license for), place its `.ttf`/`.otf` files inside `fonts/<FontName>/` and click **Refresh / Update (`به‌روزرسانی`)** in the GUI.
-
----
-
-## Testing & Building Portable Package
+### Testing & Building Portable ZIP
 
 ```bash
-# Run syntax checks and full integration tests
 npm test
-
-# Build lightweight offline-ready ZIP (pre-bundled package) inside release/
 npm run build:portable
 ```
 
-## License
+</details>
 
-Source code is licensed under the [MIT License](LICENSE). Font files in `fonts/` are licensed under the **SIL Open Font License 1.1** by their respective authors.
+---
+
+<div align="center">
+
+Source code licensed under the [MIT License](LICENSE) · Bundled fonts licensed under **SIL OFL 1.1**
+
+</div>

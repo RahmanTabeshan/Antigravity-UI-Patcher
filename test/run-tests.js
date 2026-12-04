@@ -87,8 +87,9 @@ function testVbsScriptWindows11Safe() {
   const readmeEn = fs.readFileSync(path.join(WORKSPACE, 'README.en.md'), 'utf8');
   assert(readme.includes('Vazirmatn') && readme.includes('Antigravity-UI-Patcher.vbs') && readme.includes('Node.js') && readme.includes('docs/gui-preview.png'));
   assert(readmeEn.includes('Vazirmatn') && readmeEn.includes('Antigravity-UI-Patcher.vbs') && readmeEn.includes('Node.js 18+') && readmeEn.includes('docs/gui-preview.png'));
-  assert(!/\.asar\b|\bide\b/i.test(readme), 'README.md must not refer to .asar or IDE');
-  assert(!/\.asar\b|\bide\b/i.test(readmeEn), 'README.en.md must not refer to .asar or IDE');
+  assert(!/\.asar\b|\bide\b|دسکتاپ/i.test(readme), 'README.md must not refer to .asar, IDE, or desktop');
+  assert(!/\.asar\b|\bide\b|desktop/i.test(readmeEn), 'README.en.md must not refer to .asar, IDE, or desktop');
+  assert(readme.includes('style=for-the-badge') && readmeEn.includes('style=for-the-badge'), 'READMEs must expose graphic language switcher buttons');
   assert(fs.existsSync(path.join(WORKSPACE, 'docs', 'gui-preview.png')), 'GUI preview screenshot must exist');
   const buildPs1 = fs.readFileSync(path.join(WORKSPACE, 'scripts', 'build-portable.ps1'), 'utf8');
   assert(buildPs1.includes('npm install --omit=dev') && !buildPs1.includes('runtime'), 'Portable packager should pre-install @electron/asar without bundling node.exe');
