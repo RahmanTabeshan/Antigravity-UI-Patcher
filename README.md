@@ -59,7 +59,7 @@
 
 *بدون نیاز به <code dir="ltr">npm install</code> یا اینترنت — همه پکیج‌های مورد نیاز از قبل آماده است.*
 
-1. از نصب بودن <bdi dir="ltr"><strong>Node.js 18+</strong></bdi> مطمئن شوید.
+1. از نصب بودن <code dir="ltr">Node.js 18+</code> مطمئن شوید.
 2. فایل <code dir="ltr">Antigravity-UI-Patcher-v...-portable.zip</code> را از [بخش Releases](https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest) دانلود و استخراج کنید.
 3. **Antigravity** را ببندید.
 4. روی <code dir="ltr">Antigravity-UI-Patcher.vbs</code> دابل‌کلیک کنید (یا <code dir="ltr">npm run gui</code> را بزنید).
@@ -83,7 +83,7 @@ npm run gui
 
 <div dir="rtl" align="right">
 
-> <p dir="rtl" align="right">در ویندوز می‌توانید مستقیم روی <code dir="ltr">Antigravity-UI-Patcher.vbs</code> دابل‌کلیک کنید.</p>
+<p dir="rtl" align="right">💡 در ویندوز می‌توانید مستقیم روی <code dir="ltr">Antigravity-UI-Patcher.vbs</code> دابل‌کلیک کنید.</p>
 
 </div>
 
