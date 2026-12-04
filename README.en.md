@@ -5,15 +5,11 @@
 ### Persian/Arabic Typography, Sizing, Line-Height & Bidirectional Layout Manager for **Antigravity**
 
 <p>
-  <a href="README.md">
-    <img src="https://img.shields.io/badge/Language-%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-1e293b?style=for-the-badge" alt="نسخه فارسی" />
-  </a>
+  <a href="README.md"><img src="https://img.shields.io/badge/Language-Persian_(FA)-1e293b?style=for-the-badge" alt="Persian Version" /></a>
   &nbsp;
   <img src="https://img.shields.io/badge/English-Active-0ea5e9?style=for-the-badge" alt="English Active" />
   &nbsp;
-  <a href="https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Portable_ZIP-22c55e?style=for-the-badge" alt="Download Portable ZIP" />
-  </a>
+  <a href="https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest"><img src="https://img.shields.io/badge/Download-Portable_ZIP-22c55e?style=for-the-badge" alt="Download Portable ZIP" /></a>
 </p>
 
 <p>
@@ -110,10 +106,8 @@ node font-patcher.js --font=Vazirmatn --weight=500 --size=15 --line-height=1.65 
 # Restore original Antigravity state
 node font-patcher.js --restore
 
-# Show tool version
+# Show version & full CLI help
 node font-patcher.js --version
-
-# Show all CLI flags
 node font-patcher.js --help
 ```
 

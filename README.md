@@ -5,15 +5,11 @@
 ### مدیریت هوشمند فونت‌های فارسی، اندازه، فاصله خطوط و راست‌چین در **Antigravity**
 
 <p>
-  <img src="https://img.shields.io/badge/%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-%D9%81%D8%B9%D8%A7%D9%84-0ea5e9?style=for-the-badge" alt="فارسی فعال" />
+  <img src="https://img.shields.io/badge/Persian_(FA)-Active-0ea5e9?style=for-the-badge" alt="Persian Active" />
   &nbsp;
-  <a href="README.en.md">
-    <img src="https://img.shields.io/badge/Language-English-1e293b?style=for-the-badge" alt="English Version" />
-  </a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/Language-English-1e293b?style=for-the-badge" alt="English Version" /></a>
   &nbsp;
-  <a href="https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Portable_ZIP-22c55e?style=for-the-badge" alt="دانلود نسخه Portable" />
-  </a>
+  <a href="https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest"><img src="https://img.shields.io/badge/Download-Portable_ZIP-22c55e?style=for-the-badge" alt="Download Portable ZIP" /></a>
 </p>
 
 <p>
@@ -35,18 +31,16 @@
 
 ## ✨ امکانات کلیدی
 
-- 🎯 **فونت سراسری + تنظیم اختصاصی گفتگو:** فونت انتخابی روی کل **Antigravity** اعمال می‌شود (بجز کد، ترمینال، ویرایشگر و آیکون‌ها)، اما اندازه (`8px` تا `72px`) و فاصله خط (`1.2` تا `2.4`) فقط روی پنجره گفتگو اعمال می‌شوند.
-- ⚖️ **پیش‌نمایش و انتخاب زنده وزن:** نمایش و انتخاب وزن‌های واقعی (`Regular`، `Medium`، `SemiBold`، `Bold`) به‌صورت زنده داخل پیش‌نمایش گفتگو.
-- ↔️ **جهت‌دهی جداگانه گفتگو و کادر چت:** انتخاب مستقل `پیش‌فرض`، `خودکار` یا `RTL` برای پنجره گفتگو و کادر تایپ چت، در حالی که کدها همیشه چپ‌چین می‌مانند.
-- 🔄 **بررسی آپدیت و وضعیت اجرا:** تشخیص خودکار نیاز به پچ مجدد، بررسی نسخه جدید از GitHub Releases و جلوگیری از پچ هنگام باز بودن **Antigravity**.
+- 🎯 **فونت سراسری + تنظیم اختصاصی گفتگو:** فونت انتخابی روی کل **Antigravity** اعمال می‌شود (بجز کد، ترمینال، ویرایشگر و آیکون‌ها)، اما اندازه (<code dir="ltr">8px</code> تا <code dir="ltr">72px</code>) و فاصله خط (<code dir="ltr">1.2</code> تا <code dir="ltr">2.4</code>) فقط روی پنجره گفتگو اعمال می‌شوند.
+- ⚖️ **پیش‌نمایش و انتخاب زنده وزن:** نمایش و انتخاب وزن‌های واقعی (<code dir="ltr">Regular</code>، <code dir="ltr">Medium</code>، <code dir="ltr">SemiBold</code>، <code dir="ltr">Bold</code>) به‌صورت زنده داخل پیش‌نمایش گفتگو.
+- ↔️ **جهت‌دهی جداگانه گفتگو و کادر چت:** انتخاب مستقل `پیش‌فرض`، `خودکار` یا <code dir="ltr">RTL</code> برای پنجره گفتگو و کادر تایپ چت، در حالی که کدها همیشه چپ‌چین می‌مانند.
+- 🔄 **بررسی آپدیت و وضعیت اجرا:** تشخیص خودکار نیاز به پچ مجدد، بررسی نسخه جدید از <bdi dir="ltr">GitHub Releases</bdi> و جلوگیری از پچ هنگام باز بودن **Antigravity**.
 - 🛡️ **پشتیبان‌گیری و بازگردانی (Restore):** ذخیره نسخه پشتیبان پیش از اعمال پچ و بازگردانی یک‌کلیکی به حالت اولیه.
 
-<br />
+</div>
 
 > [!IMPORTANT]
-> **توجه:** پس از هر بار به‌روزرسانی **Antigravity**، باید دوباره پچ را اجرا کنید.
-
-</div>
+> <p dir="rtl" align="right"><strong>توجه:</strong> پس از هر بار به‌روزرسانی <strong>Antigravity</strong>، باید دوباره پچ را اجرا کنید.</p>
 
 ---
 
@@ -54,17 +48,21 @@
 
 ## 🚀 پیش‌نیاز و اجرای سریع
 
+</div>
+
 > [!NOTE]
-> **پیش‌نیاز اجباری:** برای اجرای این ابزار باید **[Node.js](https://nodejs.org/) (نسخه 18 یا بالاتر)** روی سیستم شما نصب باشد.
+> <p dir="rtl" align="right"><strong>پیش‌نیاز اجباری:</strong> برای اجرای این ابزار باید <a href="https://nodejs.org/"><bdi dir="ltr">Node.js</bdi></a> (نسخه <bdi dir="ltr">18</bdi> یا بالاتر) روی سیستم شما نصب باشد.</p>
 
-### 📦 روش ۱: استفاده از نسخه آماده (Portable ZIP)
+<div dir="rtl" align="right">
 
-*بدون نیاز به `npm install` یا اینترنت — همه پکیج‌های مورد نیاز از قبل آماده است.*
+### 📦 روش ۱: استفاده از نسخه آماده (<bdi dir="ltr">Portable ZIP</bdi>)
 
-1. از نصب بودن **Node.js 18+** مطمئن شوید.
-2. فایل `Antigravity-UI-Patcher-v...-portable.zip` را از [بخش Releases](https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest) دانلود و استخراج کنید.
+*بدون نیاز به <code dir="ltr">npm install</code> یا اینترنت — همه پکیج‌های مورد نیاز از قبل آماده است.*
+
+1. از نصب بودن <bdi dir="ltr"><strong>Node.js 18+</strong></bdi> مطمئن شوید.
+2. فایل <code dir="ltr">Antigravity-UI-Patcher-v...-portable.zip</code> را از [بخش Releases](https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest) دانلود و استخراج کنید.
 3. **Antigravity** را ببندید.
-4. روی `Antigravity-UI-Patcher.vbs` دابل‌کلیک کنید (یا `npm run gui` را بزنید).
+4. روی <code dir="ltr">Antigravity-UI-Patcher.vbs</code> دابل‌کلیک کنید (یا <code dir="ltr">npm run gui</code> را بزنید).
 
 ### 💻 روش ۲: اجرا از سورس گیت‌هاب
 
@@ -72,16 +70,20 @@
 
 </div>
 
+<div dir="ltr" align="left">
+
 ```bash
 git clone https://github.com/RahmanTabeshan/Antigravity-UI-Patcher.git
 cd Antigravity-UI-Patcher
-npm install   # اختیاری
+npm install
 npm run gui
 ```
 
+</div>
+
 <div dir="rtl" align="right">
 
-> در ویندوز می‌توانید مستقیم روی `Antigravity-UI-Patcher.vbs` دابل‌کلیک کنید.
+> <p dir="rtl" align="right">در ویندوز می‌توانید مستقیم روی <code dir="ltr">Antigravity-UI-Patcher.vbs</code> دابل‌کلیک کنید.</p>
 
 </div>
 
@@ -147,7 +149,7 @@ npm run gui
 
 <br />
 
-> 💡 برای افزودن فونت دلخواه (مثلاً فونت دارای لایسنس شخصی)، فایل‌های `.ttf` یا `.otf` را داخل `fonts/<FontName>/` بگذارید و در رابط کاربری دکمه **«به‌روزرسانی»** را بزنید.
+<p dir="rtl" align="right">💡 برای افزودن فونت دلخواه (مثلاً فونت دارای لایسنس شخصی)، فایل‌های <code dir="ltr">.ttf</code> یا <code dir="ltr">.otf</code> را داخل مسیر <code dir="ltr">fonts/&lt;FontName&gt;/</code> بگذارید و در رابط کاربری دکمه <strong>«به‌روزرسانی»</strong> را بزنید.</p>
 
 </div>
 
@@ -158,32 +160,38 @@ npm run gui
 
 <br />
 
+<div dir="ltr" align="left">
+
 ```bash
-# نمایش فونت‌ها و وزن‌های موجود
+# List available fonts & weights
 node font-patcher.js --list
 
-# بررسی وضعیت پچ و باز بودن Antigravity
+# Check patch status & whether Antigravity is running
 node font-patcher.js --status
 
-# اعمال فونت، وزن، اندازه، فاصله خط و جهت خودکار
+# Apply font, weight, size, line-height & auto direction
 node font-patcher.js --font=Vazirmatn --weight=500 --size=15 --line-height=1.65 --rtl=auto --input-rtl=auto
 
-# بازگردانی به حالت اولیه
+# Restore original Antigravity state
 node font-patcher.js --restore
 
-# نمایش نسخه ابزار
+# Show version & full CLI help
 node font-patcher.js --version
-
-# نمایش راهنمای کامل گزینه‌ها
 node font-patcher.js --help
 ```
 
-### ساخت بسته آماده و اجرای تست‌ها
+</div>
+
+<p dir="rtl" align="right"><strong>ساخت بسته آماده و اجرای تست‌ها:</strong></p>
+
+<div dir="ltr" align="left">
 
 ```bash
 npm test
 npm run build:portable
 ```
+
+</div>
 
 </details>
 
