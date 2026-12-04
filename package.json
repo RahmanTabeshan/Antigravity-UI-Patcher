@@ -1,0 +1,31 @@
+{
+  "name": "antigravity-font-manager",
+  "version": "1.9.2",
+  "description": "Local Persian/Arabic font manager and Electron app.asar patcher (CLI & GUI) for Antigravity",
+  "main": "font-core.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RahmanTabeshan/Antigravity-UI-Patcher.git"
+  },
+  "homepage": "https://github.com/RahmanTabeshan/Antigravity-UI-Patcher#readme",
+  "bin": {
+    "antigravity-font": "./font-patcher.js"
+  },
+  "scripts": {
+    "gui": "node font-gui.js",
+    "patch": "node font-patcher.js",
+    "restore": "node font-patcher.js --restore",
+    "status": "node font-patcher.js --status",
+    "fonts": "node font-patcher.js --list",
+    "version:check": "node font-patcher.js --version",
+    "build:portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-portable.ps1",
+    "test": "node --check font-core.js && node --check font-patcher.js && node --check font-gui.js && node test/run-tests.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@electron/asar": "^3.2.0"
+  },
+  "license": "MIT"
+}

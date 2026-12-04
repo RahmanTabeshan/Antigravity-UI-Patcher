@@ -1,0 +1,135 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.9.2] - 2026-12-04
+### Changed
+- Removed `node.exe` bundling from `Antigravity-UI-Patcher.vbs` and `scripts/build-portable.ps1` so the tool stays lightweight and requires system **Node.js 18+**, while `build-portable.ps1` continues bundling pre-installed `@electron/asar` for offline portable use.
+- Moved `@electron/asar` to `dependencies` in `package.json`.
+- Added `getAsarBackendStatus()` and `installAsarPackage()` in `font-core.js`, interactive `[Y/n]` / `--yes` / `--use-npx` handling in `font-patcher.js`, and GUI consent bar/confirmation (`#pkgMissingBar` + `POST /api/install-asar`) when `@electron/asar` is not installed locally.
+- Updated `README.md` and `README.en.md` to clearly document the Node.js 18+ requirement and pre-bundled `@electron/asar` portable release.
+
+## [1.9.1] - 2026-12-04
+### Changed
+- Set public release version to `1.9.1` (`patch schema v10`) for initial GitHub release.
+- Added GitHub Releases update checker button (`بررسی آپدیت` / `GET /api/check-update`) and status indicator badge (`#updateBadge`) in the GUI header using `checkToolUpdate()` / `getRepositorySlug()` in `font-core.js`.
+- Added a clear notice in both the GUI status panel and `README.md` / `README.en.md` reminding users to re-run the patch after every Antigravity IDE update.
+
+## [5.9.1] - 2026-12-04
+### Added
+- Captured and embedded a live desktop GUI screenshot (`docs/gui-preview.png`) in both `README.md` and `README.en.md`.
+
+## [5.9.0] - 2026-12-04
+### Added
+- English documentation in `README.en.md` with cross-links between `README.md` (Persian) and `README.en.md` (English), also bundled in `scripts/build-portable.ps1`.
+
+### Changed
+- Renamed `Antigravity-Font-UI.vbs` to `Antigravity-UI-Patcher.vbs` across documentation, portable build packaging, and tests.
+
+## [5.8.0] - 2026-12-04
+### Added
+- Project documentation (`README.md`) and `MIT` `LICENSE` file for GitHub publishing.
+- Portable `node.exe` / `runtime\node.exe` auto-detection fallback in `Antigravity-Font-UI.vbs`.
+- Windows portable release packager script (`scripts/build-portable.ps1` and `npm run build:portable`) and `.gitignore` exclusions (`release/`, `runtime/`, `node.exe`).
+
+## [5.7.1] - 2026-12-04
+### Changed
+- Styled `.link-btn` controls (`بررسی`, `تغییر مسیر`, `به‌روزرسانی`, `پوشه فونت`, `پیش‌فرض`) as crisp tactile bordered mini-buttons instead of plain text links.
+- Replaced the `بازخوانی` button label with `به‌روزرسانی` and shortened wrapping labels (`پیش‌نمایش گفتگو`, `بررسی`, `وزن:`, `فاصله خط:`, `اندازه سریع:`, `جهت گفتگو`, `انتخاب فونت` count, top status badges, and action buttons) with `white-space: nowrap` to keep rows single-line.
+
+## [5.7.0] - 2026-12-04
+### Added
+- Conversation line-height setting (`chatLineHeight`, default `1.65`, CLI `--line-height`, GUI presets `1.4` / `1.65` / `1.8` / `2.0`) applied exclusively inside the conversation window (`PATCH_SCHEMA_VERSION = 10`).
+- Smart bidirectional `"auto"` direction mode (`unicode-bidi: plaintext`, `text-align: start`, and `dir="auto"` DOM syncing) alongside `false` (default) and `true` (`RTL`) for both conversation window (`chatRtl`) and chat input composer (`chatInputRtl`).
+- GUI quick actions for font reload (`بازخوانی`), opening the local fonts directory (`پوشه فونت` via `POST /api/open-fonts`), and restoring default settings (`پیش‌فرض` / `resetToDefaults()`).
+
+## [5.6.0] - 2026-12-04
+### Added
+- Live Antigravity running-process detection (`checkAntigravityRunning()`, `parseTasklistPids()`) in `font-core.js`, `font-patcher.js --status`, and `font-gui.js` (`/api/status`, `/api/patch`, `/api/restore`, plus a `بررسی وضعیت` refresh button), blocking patch/restore with `409 Conflict` while Antigravity holds a file lock on `app.asar`.
+- Integrated project test suite (`test/run-tests.js`) wired directly to `npm test`.
+
+### Fixed
+- Replaced deprecated `wmic` command in `Antigravity-Font-UI.vbs` with PowerShell `Get-CimInstance Win32_Process` / `Stop-Process` for compatibility with modern Windows 11 builds.
+
+## [5.5.0] - 2026-12-04
+### Changed
+- Separated conversation window RTL (`chatRtl`, `--rtl` / `--no-rtl`) from chat input composer RTL (`chatInputRtl`, `--input-rtl` / `--no-input-rtl`) across `font-core.js` (`PATCH_SCHEMA_VERSION = 9`), `font-patcher.js`, and `font-gui.js`.
+- Added two side-by-side RTL switches (`chatRtlToggle` and `chatInputRtlToggle`) and an independent composer preview box (`#previewInput`) inside `.preview-chat`.
+
+## [5.4.0] - 2026-12-04
+### Added
+- User-selectable font weight (`uiFontWeight`) across GUI, CLI (`--weight`), and Electron patch (`PATCH_SCHEMA_VERSION = 8`).
+- Interactive weight preview & selector bar (`.weight-options` / `.weight-chip`) inside the GUI conversation preview, rendering every available weight (`400`, `500`, `600`, `700`) of the selected font family live and updating card samples and preview text in real time.
+- `getFontWeightsByFamily()` and `normalizeFontWeight()` in `font-core.js`, exposed via `/api/status` and `/api/fonts`.
+
+## [5.3.0] - 2026-12-04
+### Changed
+- Added three SIL OFL 1.1 open-source Persian/Arabic UI font families as free alternatives to commercial Persian typefaces: `Samim` (similar to IRANSans), `IBMPlexSansArabic` (similar to IRANYekan), and `Mikhak` (similar to Yekan Bakh), plus explicit weight/family mappings in `font-core.js`.
+- Added automatic fallback in the GUI when a previously saved `uiFont` (such as the removed `Sahel-FD`) is no longer present, and improved long font card title handling (`text-overflow: ellipsis`, `max-height: 245px` on `.font-grid`).
+
+### Removed
+- Removed the `Sahel-FD` (Farsi Digits) font directory and its family special-case mapping.
+
+## [5.2.1] - 2026-12-04
+### Changed
+- Widened the GUI card to `min(1024px, 100%)` using a horizontal two-column layout (`.main-grid` with `.col-controls` and `.col-preview`) and a 3-column `.font-grid` so controls, preview, and action buttons fit on desktop screens without vertical page scrolling, with responsive fallbacks at `860px` and `520px`.
+- Moved `.toast` notifications to a fixed overlay so status messages do not expand card height or trigger page scrolling.
+
+## [5.2.0] - 2026-12-04
+
+### Added
+- Conversation RTL toggle (`chatRtl`, `schema v7`) in GUI (`#chatRtlToggle`) and CLI (`--rtl` / `--no-rtl`) to align conversation Q&A text and prompt input right-to-left while keeping code blocks, inline code (`unicode-bidi: isolate`), Monaco editor, terminal, and toolbars left-to-right.
+- Live RTL/LTR alignment preview inside the GUI chat preview box.
+
+### Changed
+- Enforced English/Latin digits (`lang="en"`, `dir="ltr"`, `lining-nums`) on the GUI font size input and numeric labels.
+
+## [5.1.1] - 2026-12-04
+
+### Changed
+- Auto-dismiss GUI success/error toast messages after 5 seconds and clear previous messages on subsequent font/size edits.
+
+## [5.1.0] - 2026-12-04
+
+### Changed
+- Redesigned GUI (`font-gui.js`) for a cleaner, more intuitive user experience without clutter:
+  - Replaced overlapping dropdown with visual selectable font cards showing live typography samples per font (with automatic search bar when > 8 fonts exist).
+  - Added interactive size slider, `-` / `+` stepper buttons, and quick preset chips (`13px`–`18px`).
+  - Upgraded live preview into a mini chat conversation preview (user prompt + model response + inline code).
+  - Added contextual primary/secondary action emphasis based on patch status, unsaved-changes indicator, inline non-blocking confirmation bar, and dismissible status toast.
+
+## [5.0.0] - 2026-12-04
+
+### Changed
+- **Global font + conversation-only font size (`schema v6`)**: Selected UI font now applies across the entire Antigravity UI (while preserving code/editor/terminal/icons), whereas the custom `font-size` applies automatically only to the conversation window.
+- Built-in Antigravity conversation selectors (`[data-testid="agent-input-box"]`, `[id="antigravity.agentSidePanelInputBox"]`, `.surface-composer-card`, `.interactive-session`, `[class*="cascade"]`, etc.) plus automatic DOM pane tagging (`data-ag-chat-pane="1"`) with a debounced `MutationObserver` and Shadow DOM syncing.
+- Simplified GUI and CLI by removing manual scope, selector, URL filter, and inspect clutter from the interface.
+
+### Removed
+- Manual `--scope`, `--chat-selector`, `--chat-url`, and `--inspect*` CLI options and GUI advanced boxes (`patch:chat` npm script removed).
+
+## [4.0.0] - 2026-12-04
+
+### Added
+- Shared core module (`font-core.js`) unifying CLI (`font-patcher.js`) and GUI (`font-gui.js`).
+- Standard Semantic Versioning (`package.json`, `APP_VERSION`, `PATCH_SCHEMA_VERSION`, CLI `--version`, GUI `/api/version`, and `CHANGELOG.md`).
+- Automatic detection of Antigravity `app.asar` updates (`asarUpdated` via `patchedAsarSize` tracking) with automatic backup refresh on re-patch.
+- Curated, categorized `fonts/` directories (`Vazirmatn`, `Estedad`, `NotoSansArabic`, `Sahel`, `Sahel-FD`, `Shabnam`), including downloaded `Vazirmatn-Regular.ttf` (`v33.003`), `NotoSansArabic-SemiBold.ttf` (`v2.013`), `Shabnam` (`v5.0.1`), and `Estedad` (`v8.5`).
+- Safe temporary archive packing (`app.asar.tmp`), GUI Restore support (`POST /api/restore`), and `127.0.0.1` loopback binding with path traversal protection.
+
+### Changed
+- Font selectors across CLI and GUI display clean font family names without weight suffixes.
+- CSS rules protect `.monaco-editor`, `.xterm`, inline/block code, headings (`h1`–`h6`), and icons from unwanted overrides.
+
+### Removed
+- Display/thin/variable font weights unnecessary for UI readability (`Thin`, `ExtraLight`, `Light`, `ExtraBold`, `Black`, `Sahel-VF.ttf`).
+
+## [3.0.0]
+
+### Added
+- Initial local-only GUI (`font-gui.js`) and CLI (`font-patcher.js`) baseline prior to `font-core.js` unification.

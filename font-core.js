@@ -1,0 +1,1504 @@
+const { execFileSync, spawn } = require('child_process');
+const fs = require('fs');
+const https = require('https');
+const os = require('os');
+const path = require('path');
+
+const PROJECT_FONTS_DIR = path.join(__dirname, 'fonts');
+const INJECTION_MARKER = '/* === ANTIGRAVITY FONT PATCHER === */';
+const PATCH_SCHEMA_VERSION = 10;
+const MIN_FONT_SIZE = 8;
+const MAX_FONT_SIZE = 72;
+const MIN_LINE_HEIGHT = 1.2;
+const MAX_LINE_HEIGHT = 2.4;
+const SEMVER_REGEX = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/;
+
+function readPackageVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    if (pkg && typeof pkg.version === 'string' && SEMVER_REGEX.test(pkg.version.trim())) {
+      return pkg.version.trim();
+    }
+  } catch (e) {}
+  return '1.9.2';
+}
+
+const APP_VERSION = readPackageVersion();
+
+function parseSemver(version) {
+  if (typeof version !== 'string') return null;
+  const match = version.trim().replace(/^v/i, '').match(SEMVER_REGEX);
+  if (!match) return null;
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] ? match[4].split('.') : [],
+  };
+}
+
+function compareSemver(a, b) {
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  if (!pa || !pb) return 0;
+
+  for (const key of ['major', 'minor', 'patch']) {
+    if (pa[key] !== pb[key]) return pa[key] > pb[key] ? 1 : -1;
+  }
+  if (pa.prerelease.length === 0 && pb.prerelease.length > 0) return 1;
+  if (pa.prerelease.length > 0 && pb.prerelease.length === 0) return -1;
+  const len = Math.max(pa.prerelease.length, pb.prerelease.length);
+  for (let i = 0; i < len; i += 1) {
+    const segA = pa.prerelease[i];
+    const segB = pb.prerelease[i];
+    if (segA === undefined) return -1;
+    if (segB === undefined) return 1;
+    if (segA !== segB) {
+      const numA = /^\d+$/.test(segA);
+      const numB = /^\d+$/.test(segB);
+      if (numA && numB) return Number(segA) > Number(segB) ? 1 : -1;
+      if (numA !== numB) return numA ? -1 : 1;
+      return segA > segB ? 1 : -1;
+    }
+  }
+  return 0;
+}
+
+const CHAT_SIZE_SELECTORS = Object.freeze([
+  '[data-ag-chat-pane="1"]',
+  '[data-testid="agent-input-box"]',
+  '[id="antigravity.agentSidePanelInputBox"]',
+  '.surface-composer-card',
+  '.interactive-session',
+  '.interactive-item-container',
+  '.chat-markdown-part',
+  '.chat-editor-container',
+  '[class*="cascade"]',
+  '[class*="chat-widget"]',
+  '[class*="chat-container"]',
+  '[class*="chat-response"]',
+  '[class*="chat-message"]',
+  '[class*="conversation-"]',
+  '[data-view-id*="chat"]',
+  '[data-view-id*="cascade"]',
+  '[data-view-id*="agent"]',
+]);
+
+const DEFAULT_CONFIG = Object.freeze({
+  uiFont: 'Vazirmatn',
+  uiFontWeight: 400,
+  codeFont: 'JetBrains Mono, Consolas, monospace',
+  uiFontSize: '15px',
+  chatLineHeight: 1.65,
+  chatRtl: false,
+  chatInputRtl: false,
+});
+
+// Longest keys first so "extrabold"/"semibold"/"extralight" match before "bold"/"light"
+const WEIGHT_ENTRIES = [
+  ['extralight', 200],
+  ['extrabold', 800],
+  ['semibold', 600],
+  ['thin', 100],
+  ['light', 300],
+  ['regular', 400],
+  ['medium', 500],
+  ['bold', 700],
+  ['black', 900],
+];
+
+/**
+ * Determine CSS font-weight from a font file stem.
+ */
+function detectFontWeight(fontName) {
+  const lower = fontName.toLowerCase();
+  for (const [key, value] of WEIGHT_ENTRIES) {
+    if (lower.includes(key)) return value;
+  }
+  return 400;
+}
+
+/**
+ * Group font files into unified families without weights.
+ */
+function detectFamilyAndWeight(fontName) {
+  const lower = fontName.toLowerCase();
+
+  if (lower.includes('vazirmatn')) {
+    return { family: 'Vazirmatn', weight: detectFontWeight(fontName) };
+  }
+  if (lower === 'sahel-vf') {
+    return { family: 'Sahel', weight: '100 900' };
+  }
+  if (lower === 'sahel' || lower.startsWith('sahel-')) {
+    return { family: 'Sahel', weight: detectFontWeight(fontName) };
+  }
+  if (lower.startsWith('notosansarabic')) {
+    return { family: 'NotoSansArabic', weight: detectFontWeight(fontName) };
+  }
+  if (lower.startsWith('ibmplexsansarabic')) {
+    return { family: 'IBMPlexSansArabic', weight: detectFontWeight(fontName) };
+  }
+  if (lower.startsWith('mikhak')) {
+    return { family: 'Mikhak', weight: detectFontWeight(fontName) };
+  }
+  if (lower.startsWith('samim')) {
+    return { family: 'Samim', weight: detectFontWeight(fontName) };
+  }
+
+  const stripped = fontName.replace(/[-_ ](?:thin|extralight|light|regular|medium|semibold|bold|extrabold|black|vf)$/i, '');
+  const weight = stripped !== fontName
+    ? (lower.endsWith('vf') ? '100 900' : detectFontWeight(fontName))
+    : 400;
+
+  return { family: stripped || fontName, weight };
+}
+
+/**
+ * Scan local .ttf/.otf font files inside categorized family subfolders (and root fallback).
+ */
+function scanLocalFonts(fontsDir = PROJECT_FONTS_DIR) {
+  if (!fs.existsSync(fontsDir)) return [];
+
+  const entries = [];
+  const dirItems = fs.readdirSync(fontsDir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const pushFontFile = (relFile, categoryFolder) => {
+    const ext = path.extname(relFile).toLowerCase();
+    if (ext !== '.ttf' && ext !== '.otf') return;
+
+    const baseName = path.basename(relFile);
+    const name = path.parse(baseName).name;
+    const format = ext === '.ttf' ? 'truetype' : 'opentype';
+    const detected = detectFamilyAndWeight(name);
+    const family = categoryFolder || detected.family;
+    const weight = name.toLowerCase().endsWith('-vf') ? '100 900' : detectFontWeight(name);
+
+    entries.push({
+      file: relFile.replace(/\\/g, '/'),
+      name,
+      ext: ext.slice(1),
+      format,
+      family,
+      weight,
+    });
+  };
+
+  for (const item of dirItems) {
+    if (item.isDirectory()) {
+      const subDir = path.join(fontsDir, item.name);
+      const subFiles = fs.readdirSync(subDir, { withFileTypes: true })
+        .filter(sub => sub.isFile())
+        .sort((a, b) => a.name.localeCompare(b.name));
+      for (const sub of subFiles) {
+        pushFontFile(path.posix.join(item.name, sub.name), item.name);
+      }
+    } else if (item.isFile()) {
+      pushFontFile(item.name, null);
+    }
+  }
+
+  return entries;
+}
+
+/**
+ * Return unique UI font family names with Vazirmatn prioritized first.
+ */
+function getFontFamilies(fontsDir = PROJECT_FONTS_DIR) {
+  const entries = scanLocalFonts(fontsDir);
+  const families = Array.from(new Set(entries.map(e => e.family)));
+
+  families.sort((a, b) => {
+    const aVazir = a.toLowerCase() === 'vazirmatn';
+    const bVazir = b.toLowerCase() === 'vazirmatn';
+    if (aVazir && !bVazir) return -1;
+    if (!aVazir && bVazir) return 1;
+    return a.localeCompare(b);
+  });
+
+  return families;
+}
+
+/**
+ * Return sorted available numeric CSS weights for each local font family.
+ */
+function getFontWeightsByFamily(fontsDir = PROJECT_FONTS_DIR) {
+  const entries = scanLocalFonts(fontsDir);
+  const map = new Map();
+
+  for (const entry of entries) {
+    if (!map.has(entry.family)) map.set(entry.family, new Set());
+    const bucket = map.get(entry.family);
+    if (typeof entry.weight === 'string' && entry.weight.includes(' ')) {
+      [300, 400, 500, 600, 700].forEach(w => bucket.add(w));
+    } else {
+      const n = Number(entry.weight);
+      if (Number.isFinite(n) && n >= 100 && n <= 900) bucket.add(n);
+    }
+  }
+
+  const result = {};
+  for (const [family, set] of map.entries()) {
+    const sorted = Array.from(set).sort((a, b) => a - b);
+    result[family] = sorted.length > 0 ? sorted : [400];
+  }
+  return result;
+}
+
+/**
+ * Resolve Antigravity's app.asar path from an optional override or platform defaults.
+ */
+function findAsarPath(customPath) {
+  const candidateInput = (customPath || process.env.ANTIGRAVITY_ASAR || '').trim();
+  if (candidateInput) {
+    const resolved = path.resolve(candidateInput);
+    if (fs.existsSync(resolved)) {
+      const stat = fs.statSync(resolved);
+      if (stat.isFile()) return resolved;
+      if (stat.isDirectory()) {
+        const direct = path.join(resolved, 'app.asar');
+        if (fs.existsSync(direct)) return direct;
+        const nested = path.join(resolved, 'resources', 'app.asar');
+        if (fs.existsSync(nested)) return nested;
+      }
+    }
+    return null;
+  }
+
+  const platform = os.platform();
+  let candidates = [];
+
+  if (platform === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA || '';
+    candidates = [
+      path.join(localAppData, 'Programs', 'antigravity', 'resources', 'app.asar'),
+      path.join(localAppData, 'Programs', 'Antigravity', 'resources', 'app.asar'),
+      'C:\\Program Files\\Antigravity\\resources\\app.asar',
+      'C:\\Program Files (x86)\\Antigravity\\resources\\app.asar',
+    ];
+  } else if (platform === 'darwin') {
+    candidates = [
+      '/Applications/Antigravity.app/Contents/Resources/app.asar',
+      path.join(os.homedir(), 'Applications', 'Antigravity.app', 'Contents', 'Resources', 'app.asar'),
+    ];
+  } else {
+    candidates = [
+      path.join(os.homedir(), '.local', 'share', 'Antigravity', 'resources', 'app.asar'),
+      '/opt/Antigravity/resources/app.asar',
+      '/usr/lib/antigravity/resources/app.asar',
+      '/usr/share/antigravity/resources/app.asar',
+    ];
+  }
+
+  return candidates.find(p => fs.existsSync(p)) || null;
+}
+
+/**
+ * Derive all patch-related paths inside Antigravity's resources directory.
+ */
+function getPaths(asarPath) {
+  const resolvedAsar = path.resolve(asarPath);
+  const resourcesDir = path.dirname(resolvedAsar);
+  return {
+    asarPath: resolvedAsar,
+    resourcesDir,
+    backupPath: path.join(resourcesDir, 'app.asar.backup'),
+    configPath: path.join(resourcesDir, 'font-config.json'),
+    metaPath: path.join(resourcesDir, 'font-patch-meta.json'),
+    inspectPath: path.join(resourcesDir, 'font-inspect.json'),
+    workDir: path.join(resourcesDir, 'app_working'),
+    tempAsarPath: path.join(resourcesDir, 'app.asar.tmp'),
+    targetFontsDir: path.join(resourcesDir, 'antigravity-fonts'),
+  };
+}
+
+/**
+ * Parse tasklist CSV lines for a given process image name and return PIDs.
+ */
+function parseTasklistPids(csvText, imageName = 'Antigravity.exe') {
+  if (!csvText || typeof csvText !== 'string') return [];
+  const lowerImg = imageName.toLowerCase();
+  const pids = [];
+  for (const rawLine of csvText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || !line.startsWith('"')) continue;
+    const match = line.match(/^"([^"]+)","(\d+)"/);
+    if (match && match[1].toLowerCase() === lowerImg) {
+      pids.push(Number(match[2]));
+    }
+  }
+  return pids;
+}
+
+/**
+ * Check whether the Antigravity desktop process linked to `asarPath` is currently running.
+ * Only triggers when the host executable exists alongside `resources/` (avoids false positives on temp test archives).
+ */
+function checkAntigravityRunning(asarPath, options = {}) {
+  const empty = { running: false, pids: [], processName: null, executablePath: null };
+  if (!asarPath) return empty;
+
+  const platform = options.platform || os.platform();
+  const execFn = options.execFileSync || execFileSync;
+  const existsFn = options.existsSync || fs.existsSync;
+  const resolvedAsar = path.resolve(asarPath);
+  const resourcesDir = path.dirname(resolvedAsar);
+
+  let processName = null;
+  let expectedExe = null;
+
+  if (platform === 'win32') {
+    processName = 'Antigravity.exe';
+    expectedExe = path.resolve(resourcesDir, '..', processName);
+  } else if (platform === 'darwin') {
+    processName = 'Antigravity';
+    expectedExe = path.resolve(resourcesDir, '..', 'MacOS', processName);
+  } else {
+    processName = 'antigravity';
+    expectedExe = path.resolve(resourcesDir, '..', processName);
+  }
+
+  if (!existsFn(expectedExe)) return empty;
+
+  try {
+    if (platform === 'win32') {
+      const out = execFn(
+        'tasklist',
+        ['/FI', `IMAGENAME eq ${processName}`, '/FO', 'CSV', '/NH'],
+        { encoding: 'utf8', timeout: 2500, windowsHide: true }
+      );
+      const pids = parseTasklistPids(out, processName);
+      return { running: pids.length > 0, pids, processName, executablePath: expectedExe };
+    }
+
+    const out = execFn('pgrep', ['-x', processName], { encoding: 'utf8', timeout: 2000 });
+    const pids = String(out || '')
+      .trim()
+      .split(/\s+/)
+      .map(Number)
+      .filter(Number.isFinite);
+    return { running: pids.length > 0, pids, processName, executablePath: expectedExe };
+  } catch (e) {
+    return { running: false, pids: [], processName, executablePath: expectedExe };
+  }
+}
+
+function sanitizeFontValue(value, fallback, strict = false) {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== 'string') {
+    if (strict) throw new Error('Font name must be a string.');
+    return fallback;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+
+  if (/[{};:<>\r\n\\"']/.test(trimmed)) {
+    if (strict) throw new Error('Font name contains invalid characters.');
+    return fallback;
+  }
+  return trimmed;
+}
+
+function normalizeFontSize(value, fallback = DEFAULT_CONFIG.uiFontSize, strict = false) {
+  if (value === undefined || value === null || value === '') return fallback;
+
+  const raw = String(value).trim();
+  const match = raw.match(/^(\d+(?:\.\d+)?)\s*(?:px)?$/i);
+  if (!match) {
+    if (strict) throw new Error(`Invalid font size: "${raw}". Expected a number between ${MIN_FONT_SIZE} and ${MAX_FONT_SIZE}.`);
+    return fallback;
+  }
+
+  const num = Number(match[1]);
+  if (!Number.isFinite(num) || num < MIN_FONT_SIZE || num > MAX_FONT_SIZE) {
+    if (strict) throw new Error(`Font size must be between ${MIN_FONT_SIZE} and ${MAX_FONT_SIZE}.`);
+    return fallback;
+  }
+
+  return `${num}px`;
+}
+
+function normalizeFontWeight(value, fallback = DEFAULT_CONFIG.uiFontWeight, strict = false) {
+  if (value === undefined || value === null || value === '') return fallback;
+
+  if (typeof value === 'string') {
+    const lower = value.trim().toLowerCase();
+    const namedMap = {
+      thin: 100,
+      extralight: 200,
+      light: 300,
+      normal: 400,
+      regular: 400,
+      medium: 500,
+      semibold: 600,
+      bold: 700,
+      extrabold: 800,
+      black: 900,
+    };
+    if (namedMap[lower] !== undefined) return namedMap[lower];
+  }
+
+  const num = Number(String(value).trim());
+  if (!Number.isFinite(num) || num < 100 || num > 900) {
+    if (strict) throw new Error(`Invalid font weight: "${value}". Expected a weight between 100 and 900.`);
+    return fallback;
+  }
+
+  return Math.round(num / 100) * 100 || 400;
+}
+
+function normalizeLineHeight(value, fallback = DEFAULT_CONFIG.chatLineHeight, strict = false) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const raw = String(value).trim().toLowerCase();
+  if (raw === 'default' || raw === 'auto' || raw === 'normal') return fallback;
+
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < MIN_LINE_HEIGHT || num > MAX_LINE_HEIGHT) {
+    if (strict) {
+      throw new Error(`Invalid line height: "${value}". Expected a number between ${MIN_LINE_HEIGHT} and ${MAX_LINE_HEIGHT}.`);
+    }
+    return fallback;
+  }
+  return Math.round(num * 100) / 100;
+}
+
+function normalizeRtlMode(value, fallback = false, strict = false) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (typeof value === 'boolean') return value;
+  const lower = String(value).trim().toLowerCase();
+  if (lower === 'auto' || lower === 'smart') return 'auto';
+  if (lower === 'true' || lower === 'rtl' || lower === 'on' || lower === '1') return true;
+  if (lower === 'false' || lower === 'off' || lower === 'ltr' || lower === '0') return false;
+  if (strict) {
+    throw new Error(`Invalid RTL mode: "${value}". Expected false, true, or "auto".`);
+  }
+  return fallback;
+}
+
+/**
+ * Validate and normalize config object for safe CSS interpolation and storage.
+ */
+function normalizeConfig(input = {}, { strict = false } = {}) {
+  const source = input && typeof input === 'object' ? input : {};
+  return {
+    uiFont: sanitizeFontValue(source.uiFont, DEFAULT_CONFIG.uiFont, strict),
+    uiFontWeight: normalizeFontWeight(source.uiFontWeight, DEFAULT_CONFIG.uiFontWeight, strict),
+    codeFont: sanitizeFontValue(source.codeFont, DEFAULT_CONFIG.codeFont, strict),
+    uiFontSize: normalizeFontSize(source.uiFontSize, DEFAULT_CONFIG.uiFontSize, strict),
+    chatLineHeight: normalizeLineHeight(source.chatLineHeight, DEFAULT_CONFIG.chatLineHeight, strict),
+    chatRtl: normalizeRtlMode(source.chatRtl, DEFAULT_CONFIG.chatRtl, strict),
+    chatInputRtl: normalizeRtlMode(source.chatInputRtl, DEFAULT_CONFIG.chatInputRtl, strict),
+  };
+}
+
+function loadConfig(asarPath) {
+  if (!asarPath) return { ...DEFAULT_CONFIG };
+  const { configPath } = getPaths(asarPath);
+  if (!fs.existsSync(configPath)) return { ...DEFAULT_CONFIG };
+
+  try {
+    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    return normalizeConfig(parsed, { strict: false });
+  } catch (e) {
+    return { ...DEFAULT_CONFIG };
+  }
+}
+
+function saveConfig(asarPath, rawConfig) {
+  if (!asarPath) throw new Error('Antigravity app.asar path not found.');
+  const { configPath } = getPaths(asarPath);
+  const current = loadConfig(asarPath);
+  const merged = {
+    uiFont: rawConfig.uiFont !== undefined ? rawConfig.uiFont : current.uiFont,
+    uiFontWeight: rawConfig.uiFontWeight !== undefined ? rawConfig.uiFontWeight : current.uiFontWeight,
+    codeFont: rawConfig.codeFont !== undefined ? rawConfig.codeFont : current.codeFont,
+    uiFontSize: rawConfig.uiFontSize !== undefined ? rawConfig.uiFontSize : current.uiFontSize,
+    chatLineHeight: rawConfig.chatLineHeight !== undefined ? rawConfig.chatLineHeight : current.chatLineHeight,
+    chatRtl: rawConfig.chatRtl !== undefined ? normalizeRtlMode(rawConfig.chatRtl, current.chatRtl, true) : current.chatRtl,
+    chatInputRtl: rawConfig.chatInputRtl !== undefined ? normalizeRtlMode(rawConfig.chatInputRtl, current.chatInputRtl, true) : current.chatInputRtl,
+  };
+  const normalized = normalizeConfig(merged, { strict: true });
+  fs.writeFileSync(configPath, JSON.stringify(normalized, null, 2), 'utf8');
+  return normalized;
+}
+
+/**
+ * Pure @font-face CSS generator shared by Node GUI and Electron runtime injection.
+ * Must stay self-contained so .toString() can be embedded into main.js.
+ */
+function buildFontFaceRules(entries, urlPrefix, extraFontName) {
+  if (!entries || entries.length === 0) return '';
+
+  const prefix = urlPrefix || 'font://local/';
+  function encodeRelPath(relPath) {
+    return String(relPath).split('/').map(encodeURIComponent).join('/');
+  }
+  function formatRule(family, file, format, weight) {
+    return "@font-face {\n" +
+      "  font-family: '" + family + "';\n" +
+      "  src: url('" + prefix + encodeRelPath(file) + "') format('" + format + "');\n" +
+      "  font-weight: " + weight + ";\n" +
+      "  font-style: normal;\n" +
+      "  font-display: swap;\n" +
+      "}";
+  }
+
+  const rules = entries.map(function(entry) {
+    return formatRule(entry.family, entry.file, entry.format, entry.weight);
+  });
+
+  // Backwards-compatibility: if config references an individual file stem (e.g. "Sahel-Bold")
+  if (extraFontName) {
+    const lowerExtra = extraFontName.toLowerCase();
+    const hasFamily = entries.some(function(e) { return e.family.toLowerCase() === lowerExtra; });
+    if (!hasFamily) {
+      const exact = entries.find(function(e) { return e.name.toLowerCase() === lowerExtra; });
+      if (exact) {
+        rules.push(formatRule(exact.name, exact.file, exact.format, 'normal'));
+      }
+    }
+  }
+
+  return rules.join('\n\n');
+}
+
+/**
+ * Build @font-face CSS rules from scanned font entries.
+ */
+function buildFontFaceCSS(entries, urlPrefix = '/fonts/', extraFontName = null) {
+  return buildFontFaceRules(entries, urlPrefix, extraFontName);
+}
+
+/**
+ * Pure CSS builder shared by Node verification and the Electron runtime injection.
+ * Applies uiFont globally across the entire UI, while restricting uiFontSize to the conversation window.
+ * Must stay self-contained so buildCssFromSpec.toString() can be embedded into main.js.
+ */
+function buildCssFromSpec(entries, rawConfig, options) {
+  const cfg = rawConfig || {};
+  const opts = options || {};
+  const uiFont = typeof cfg.uiFont === 'string' && cfg.uiFont.trim() ? cfg.uiFont.trim() : 'Vazirmatn';
+  const rawWeight = Number(cfg.uiFontWeight);
+  const uiFontWeight = Number.isFinite(rawWeight) && rawWeight >= 100 && rawWeight <= 900 ? rawWeight : 400;
+  const codeFont = typeof cfg.codeFont === 'string' && cfg.codeFont.trim()
+    ? cfg.codeFont.trim()
+    : 'JetBrains Mono, Consolas, monospace';
+  const uiFontSize = typeof cfg.uiFontSize === 'string' && cfg.uiFontSize.trim() ? cfg.uiFontSize.trim() : '15px';
+  const rawLineHeight = Number(cfg.chatLineHeight);
+  const chatLineHeight = Number.isFinite(rawLineHeight) && rawLineHeight >= 1.2 && rawLineHeight <= 2.4
+    ? Math.round(rawLineHeight * 100) / 100
+    : 1.65;
+  const chatRtlMode = cfg.chatRtl === 'auto' ? 'auto' : Boolean(cfg.chatRtl);
+  const chatInputRtlMode = cfg.chatInputRtl === 'auto' ? 'auto' : Boolean(cfg.chatInputRtl);
+
+  const chatSelectors = [
+    '[data-ag-chat-pane="1"]',
+    '[data-testid="agent-input-box"]',
+    '[id="antigravity.agentSidePanelInputBox"]',
+    '.surface-composer-card',
+    '.interactive-session',
+    '.interactive-item-container',
+    '.chat-markdown-part',
+    '.chat-editor-container',
+    '[class*="cascade"]',
+    '[class*="chat-widget"]',
+    '[class*="chat-container"]',
+    '[class*="chat-response"]',
+    '[class*="chat-message"]',
+    '[class*="conversation-"]',
+    '[data-view-id*="chat"]',
+    '[data-view-id*="cascade"]',
+    '[data-view-id*="agent"]',
+  ];
+
+  const fontFaceCSS = buildFontFaceRules(entries, 'font://local/', uiFont);
+  const uiStack = "'" + uiFont + "', 'Segoe UI', Tahoma, sans-serif";
+  const fontExclusions = ":not(code):not(code *):not(pre):not(pre *):not(kbd):not(samp):not(.monaco-editor):not(.monaco-editor *):not(.xterm):not(.xterm *):not([class*=\"codicon\"]):not([class*=\"codicon\"] *):not([class*=\"icon\"]):not(svg):not(svg *)";
+  const sizeExclusions = ":not(h1):not(h1 *):not(h2):not(h2 *):not(h3):not(h3 *):not(h4):not(h4 *):not(h5):not(h5 *):not(h6):not(h6 *):not(button):not(button *):not(nav):not(nav *):not(header):not(header *):not(.window-controls):not(.window-controls *):not([data-testid=\"conversation-list-sidebar\"]):not([data-testid=\"conversation-list-sidebar\"] *)" + fontExclusions;
+  const codeList = "code, code *, pre, pre *, kbd, samp, .monaco-editor, .monaco-editor .view-lines, .monaco-editor .view-line, .monaco-editor .margin, .monaco-editor [class*=\"mtk\"]";
+  const selStr = chatSelectors.join(', ');
+
+  let sizeRule = "";
+  if (opts.forceChatSizeOnDocument) {
+    sizeRule =
+      "*" + sizeExclusions + " {\n" +
+      "  font-size: " + uiFontSize + " !important;\n" +
+      "  line-height: " + chatLineHeight + " !important;\n" +
+      "}\n";
+  } else {
+    sizeRule =
+      ":is(" + selStr + ")" + sizeExclusions + ",\n" +
+      ":is(" + selStr + ") *" + sizeExclusions + " {\n" +
+      "  font-size: " + uiFontSize + " !important;\n" +
+      "  line-height: " + chatLineHeight + " !important;\n" +
+      "}\n";
+  }
+
+  function rtlPropsFor(mode) {
+    if (mode === 'auto') {
+      return "  unicode-bidi: plaintext !important;\n  text-align: start !important;\n";
+    }
+    return "  direction: rtl !important;\n  text-align: right !important;\n";
+  }
+
+  let rtlRule = "";
+  const inputBoxStr = "[data-testid=\"agent-input-box\"], [id=\"antigravity.agentSidePanelInputBox\"], .surface-composer-card, .chat-editor-container";
+  const inputKeepExclusion = ":not([data-testid=\"agent-input-box\"]):not([data-testid=\"agent-input-box\"] *):not([id=\"antigravity.agentSidePanelInputBox\"]):not([id=\"antigravity.agentSidePanelInputBox\"] *):not(.surface-composer-card):not(.surface-composer-card *):not(.chat-editor-container):not(.chat-editor-container *):not(textarea):not([contenteditable=\"true\"]):not([contenteditable=\"true\"] *):not([role=\"textbox\"]):not([role=\"textbox\"] *)";
+  const uiCtrlExclusion = ":not(button):not(button *):not(nav):not(nav *):not(header):not(header *):not(.window-controls):not(.window-controls *):not([data-testid=\"conversation-list-sidebar\"]):not([data-testid=\"conversation-list-sidebar\"] *):not(pre):not(pre *):not(code):not(code *)";
+  const ltrKeep = "pre, pre *, code, code *, kbd, samp, .monaco-editor, .monaco-editor *, .xterm, .xterm *";
+
+  if (chatRtlMode) {
+    const convTargets = "p, li, ol, ul, blockquote, h1, h2, h3, h4, h5, h6, table, td, th, [class*=\"prose\"], .markdown-body";
+    const convExclusions = uiCtrlExclusion + inputKeepExclusion;
+
+    if (opts.forceChatSizeOnDocument) {
+      rtlRule +=
+        "\n:is(" + convTargets + ")" + convExclusions + " {\n" +
+        rtlPropsFor(chatRtlMode) +
+        "}\n";
+    } else {
+      rtlRule +=
+        "\n:is(" + selStr + ") :is(" + convTargets + ")" + convExclusions + " {\n" +
+        rtlPropsFor(chatRtlMode) +
+        "}\n";
+    }
+  }
+
+  if (chatInputRtlMode) {
+    const inputInner = "textarea, [contenteditable=\"true\"], [role=\"textbox\"], input[type=\"text\"], p, div[data-slate-node]";
+    const inputDirect =
+      ":is(" + inputBoxStr + ") :is(" + inputInner + ")" + uiCtrlExclusion + ",\n" +
+      ":is(" + inputBoxStr + "):is(textarea, [contenteditable=\"true\"], [role=\"textbox\"]),\n" +
+      ":is(" + selStr + ") :is(textarea, [contenteditable=\"true\"], [role=\"textbox\"])" + uiCtrlExclusion;
+
+    if (opts.forceChatSizeOnDocument) {
+      rtlRule +=
+        "\n" + inputDirect + ",\n" +
+        ":is(textarea, [contenteditable=\"true\"], [role=\"textbox\"])" + uiCtrlExclusion + " {\n" +
+        rtlPropsFor(chatInputRtlMode) +
+        "}\n";
+    } else {
+      rtlRule +=
+        "\n" + inputDirect + " {\n" +
+        rtlPropsFor(chatInputRtlMode) +
+        "}\n";
+    }
+  }
+
+  if (chatRtlMode || chatInputRtlMode) {
+    if (opts.forceChatSizeOnDocument) {
+      rtlRule +=
+        "\n" + ltrKeep + " {\n" +
+        "  direction: ltr !important;\n" +
+        "  text-align: left !important;\n" +
+        "}\n\n" +
+        "code, kbd, samp {\n" +
+        "  unicode-bidi: isolate !important;\n" +
+        "}\n";
+    } else {
+      rtlRule +=
+        "\n:is(" + selStr + ") :is(" + ltrKeep + ") {\n" +
+        "  direction: ltr !important;\n" +
+        "  text-align: left !important;\n" +
+        "}\n\n" +
+        ":is(" + selStr + ") :is(code, kbd, samp) {\n" +
+        "  unicode-bidi: isolate !important;\n" +
+        "}\n";
+    }
+  }
+
+  let weightRule = "";
+  if (uiFontWeight !== 400) {
+    const boldKeep = uiFontWeight < 700
+      ? ":not(strong):not(strong *):not(b):not(b *):not(h1):not(h1 *):not(h2):not(h2 *):not(h3):not(h3 *):not(h4):not(h4 *):not(h5):not(h5 *):not(h6):not(h6 *)"
+      : "";
+    weightRule =
+      "\n*" + fontExclusions + boldKeep + " {\n" +
+      "  font-weight: " + uiFontWeight + " !important;\n" +
+      "}\n";
+  }
+
+  return fontFaceCSS + "\n\n" +
+    "*" + fontExclusions + " {\n" +
+    "  font-family: " + uiStack + " !important;\n" +
+    "}\n\n" +
+    codeList + " {\n" +
+    "  font-family: " + codeFont + " !important;\n" +
+    "}\n" +
+    weightRule + "\n" +
+    sizeRule +
+    rtlRule;
+}
+
+/**
+ * Self-contained DOM helper executed inside Electron webContents.
+ * Automatically locates and tags the conversation pane (above agent-input-box)
+ * without needing manual selectors, and syncs open Shadow DOM roots.
+ */
+function setupConversationDomFn(css, domOpts) {
+  try {
+    const dirFlags = domOpts || {};
+
+    function markConversationPanes() {
+      const sidebar = document.querySelector('[data-testid="conversation-list-sidebar"]');
+      const anchors = document.querySelectorAll(
+        '[data-testid="agent-input-box"], [id="antigravity.agentSidePanelInputBox"], .interactive-session, .chat-editor-container'
+      );
+
+      for (let i = 0; i < anchors.length; i += 1) {
+        const anchor = anchors[i];
+        const ar = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { width: 0, height: 0 };
+        let bestPane = null;
+        let cur = anchor.parentElement;
+
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          if (sidebar && cur.contains(sidebar)) break;
+          if (cur.querySelector('.window-controls, .monaco-workbench > .part.editor, .part.titlebar, .part.statusbar')) break;
+
+          const r = cur.getBoundingClientRect ? cur.getBoundingClientRect() : { width: 0, height: 0 };
+          if (ar.width > 0 && r.width > ar.width * 1.15) break;
+
+          if (r.height > ar.height + 100 && (ar.width === 0 || r.width >= ar.width * 0.8)) {
+            bestPane = cur;
+          }
+          cur = cur.parentElement;
+        }
+
+        if (bestPane && bestPane.getAttribute('data-ag-chat-pane') !== '1') {
+          bestPane.setAttribute('data-ag-chat-pane', '1');
+        }
+      }
+    }
+
+    function applyShadowCss(activeCss) {
+      const all = document.querySelectorAll('*');
+      for (let i = 0; i < all.length; i += 1) {
+        const sr = all[i].shadowRoot;
+        if (!sr) continue;
+        let st = sr.getElementById('__ag_font_patch__');
+        if (!st) {
+          st = document.createElement('style');
+          st.id = '__ag_font_patch__';
+          sr.appendChild(st);
+        }
+        if (st.textContent !== activeCss) st.textContent = activeCss;
+      }
+    }
+
+    function syncAutoDirections() {
+      if (typeof document.querySelectorAll !== 'function') return;
+      if (window.__agDirFlags__ && window.__agDirFlags__.autoConv) {
+        const blocks = document.querySelectorAll('[data-ag-chat-pane="1"] p, [data-ag-chat-pane="1"] li, [data-ag-chat-pane="1"] blockquote, .chat-markdown-part p, .markdown-body p');
+        for (let i = 0; i < blocks.length; i += 1) {
+          const el = blocks[i];
+          if (el.closest && el.closest('pre, code, .monaco-editor, [data-testid="agent-input-box"]')) continue;
+          if (el.getAttribute('dir') !== 'auto') el.setAttribute('dir', 'auto');
+        }
+      }
+      if (window.__agDirFlags__ && window.__agDirFlags__.autoInput) {
+        const inputs = document.querySelectorAll('[data-testid="agent-input-box"] textarea, [data-testid="agent-input-box"] [contenteditable="true"], [data-testid="agent-input-box"] p, .surface-composer-card textarea, .surface-composer-card [contenteditable="true"], .chat-editor-container [contenteditable="true"]');
+        for (let i = 0; i < inputs.length; i += 1) {
+          if (inputs[i].getAttribute('dir') !== 'auto') inputs[i].setAttribute('dir', 'auto');
+        }
+      }
+    }
+
+    window.__agLatestFontCss__ = css;
+    window.__agDirFlags__ = dirFlags;
+    markConversationPanes();
+    syncAutoDirections();
+    applyShadowCss(css);
+
+    if (!window.__agFontObserver__ && document.body && typeof MutationObserver === 'function') {
+      let timer = null;
+      const obs = new MutationObserver(function() {
+        if (timer) return;
+        timer = setTimeout(function() {
+          timer = null;
+          markConversationPanes();
+          syncAutoDirections();
+          if (window.__agLatestFontCss__) applyShadowCss(window.__agLatestFontCss__);
+        }, 250);
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      window.__agFontObserver__ = obs;
+    }
+  } catch (e) {}
+}
+
+/**
+ * Generate the Electron main.js injection code.
+ * Reads font-config.json dynamically on dom-ready, applies font globally,
+ * and scopes font-size automatically to the conversation window.
+ */
+function buildInjectionCode(entries, defaultConfig) {
+  const safeDefault = normalizeConfig(defaultConfig, { strict: false });
+  const minimalEntries = entries.map(({ file, name, format, family, weight }) => ({
+    file,
+    name,
+    format,
+    family,
+    weight,
+  }));
+
+  return `
+${INJECTION_MARKER}
+(function() {
+  try {
+    const { app, protocol, net } = require('electron');
+    const fs = require('fs');
+    const path = require('path');
+    const { pathToFileURL } = require('url');
+
+    const EMBEDDED_CONFIG = ${JSON.stringify(safeDefault)};
+    const EMBEDDED_FONTS = ${JSON.stringify(minimalEntries)};
+    const buildFontFaceRules = ${buildFontFaceRules.toString()};
+    const buildCssFromSpec = ${buildCssFromSpec.toString()};
+    const setupConversationDomFn = ${setupConversationDomFn.toString()};
+
+    function getFontsDir() {
+      return path.join(process.resourcesPath, 'antigravity-fonts');
+    }
+
+    function sanitizeRuntimeFont(val, fallback) {
+      if (typeof val !== 'string') return fallback;
+      const trimmed = val.trim();
+      if (!trimmed || /[{};:<>\\r\\n\\\\"']/.test(trimmed)) return fallback;
+      return trimmed;
+    }
+
+    function sanitizeRuntimeSize(val, fallback) {
+      if (val === undefined || val === null) return fallback;
+      const m = String(val).trim().match(/^(\\d+(?:\\.\\d+)?)\\s*(?:px)?$/i);
+      if (!m) return fallback;
+      const n = Number(m[1]);
+      if (!Number.isFinite(n) || n < ${MIN_FONT_SIZE} || n > ${MAX_FONT_SIZE}) return fallback;
+      return n + 'px';
+    }
+
+    function sanitizeRuntimeWeight(val, fallback) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < 100 || n > 900) return fallback;
+      return Math.round(n / 100) * 100 || fallback;
+    }
+
+    function sanitizeRuntimeLineHeight(val, fallback) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < ${MIN_LINE_HEIGHT} || n > ${MAX_LINE_HEIGHT}) return fallback;
+      return Math.round(n * 100) / 100;
+    }
+
+    function sanitizeRuntimeRtl(val, fallback) {
+      if (val === undefined || val === null) return fallback;
+      if (typeof val === 'string' && val.trim().toLowerCase() === 'auto') return 'auto';
+      return Boolean(val);
+    }
+
+    function readRuntimeConfig() {
+      try {
+        const cfgPath = path.join(process.resourcesPath, 'font-config.json');
+        if (fs.existsSync(cfgPath)) {
+          const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+          if (parsed && typeof parsed === 'object') {
+            return {
+              uiFont: sanitizeRuntimeFont(parsed.uiFont, EMBEDDED_CONFIG.uiFont),
+              uiFontWeight: sanitizeRuntimeWeight(parsed.uiFontWeight, EMBEDDED_CONFIG.uiFontWeight),
+              codeFont: sanitizeRuntimeFont(parsed.codeFont, EMBEDDED_CONFIG.codeFont),
+              uiFontSize: sanitizeRuntimeSize(parsed.uiFontSize, EMBEDDED_CONFIG.uiFontSize),
+              chatLineHeight: sanitizeRuntimeLineHeight(parsed.chatLineHeight, EMBEDDED_CONFIG.chatLineHeight),
+              chatRtl: sanitizeRuntimeRtl(parsed.chatRtl, EMBEDDED_CONFIG.chatRtl),
+              chatInputRtl: sanitizeRuntimeRtl(parsed.chatInputRtl, EMBEDDED_CONFIG.chatInputRtl),
+            };
+          }
+        }
+      } catch (e) {}
+      return EMBEDDED_CONFIG;
+    }
+
+    function isIsolatedChatWebContents(contents) {
+      const type = typeof contents.getType === 'function' ? String(contents.getType() || '') : '';
+      const url = typeof contents.getURL === 'function' ? String(contents.getURL() || '') : '';
+      const title = typeof contents.getTitle === 'function' ? String(contents.getTitle() || '') : '';
+      return type === 'webview' && /(chat|cascade|agent|conversation)/i.test(title + ' ' + url);
+    }
+
+    function resolveFontFile(requestUrl) {
+      try {
+        const parsed = new URL(requestUrl);
+        let relPath = decodeURIComponent(parsed.pathname || '').replace(/^\\/+/, '');
+        if (!relPath && parsed.hostname && parsed.hostname !== 'local') {
+          relPath = decodeURIComponent(parsed.hostname);
+        }
+        if (!relPath) return null;
+        const root = path.resolve(getFontsDir());
+        const fullPath = path.resolve(root, relPath);
+        if (!fullPath.startsWith(root + path.sep)) return null;
+        if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) return fullPath;
+      } catch (e) {}
+      return null;
+    }
+
+    if (protocol && protocol.registerSchemesAsPrivileged && !app.isReady()) {
+      protocol.registerSchemesAsPrivileged([{
+        scheme: 'font',
+        privileges: {
+          standard: true,
+          secure: true,
+          supportFetchAPI: true,
+          corsEnabled: true,
+          bypassCSP: true,
+        },
+      }]);
+    }
+
+    app.whenReady().then(() => {
+      if (typeof protocol.handle === 'function' && net && typeof net.fetch === 'function') {
+        protocol.handle('font', (request) => {
+          const filePath = resolveFontFile(request.url);
+          if (!filePath) return new Response('Font not found', { status: 404 });
+          return net.fetch(pathToFileURL(filePath).toString());
+        });
+      } else if (typeof protocol.registerFileProtocol === 'function') {
+        protocol.registerFileProtocol('font', (request, callback) => {
+          const filePath = resolveFontFile(request.url);
+          if (!filePath) return callback({ error: -6 });
+          callback({ path: filePath });
+        });
+      }
+    });
+
+    app.on('web-contents-created', (event, contents) => {
+      let insertedCssKey = null;
+
+      async function applyFontsToContents() {
+        const cfg = readRuntimeConfig();
+        const forceChatSizeOnDocument = isIsolatedChatWebContents(contents);
+        const css = buildCssFromSpec(EMBEDDED_FONTS, cfg, { forceChatSizeOnDocument });
+
+        try {
+          if (insertedCssKey && typeof contents.removeInsertedCSS === 'function') {
+            await contents.removeInsertedCSS(insertedCssKey).catch(() => {});
+          }
+          if (typeof contents.insertCSS === 'function') {
+            insertedCssKey = await contents.insertCSS(css);
+          } else {
+            const js = "(function(){" +
+              "const id='__ag_font_patch__';" +
+              "let el=document.getElementById(id);" +
+              "if(!el){el=document.createElement('style');el.id=id;document.head.appendChild(el);}" +
+              "el.textContent=" + JSON.stringify(css) + ";" +
+            "})();";
+            await contents.executeJavaScript(js).catch(() => {});
+          }
+        } catch (e) {}
+
+        const domOpts = { autoConv: cfg.chatRtl === 'auto', autoInput: cfg.chatInputRtl === 'auto' };
+        const domJs = '(' + setupConversationDomFn.toString() + ')(' + JSON.stringify(css) + ', ' + JSON.stringify(domOpts) + ');';
+        contents.executeJavaScript(domJs).catch(() => {});
+        setTimeout(() => {
+          if (typeof contents.isDestroyed === 'function' && contents.isDestroyed()) return;
+          contents.executeJavaScript(domJs).catch(() => {});
+        }, 1800);
+      }
+
+      contents.on('dom-ready', () => applyFontsToContents());
+    });
+  } catch (e) {}
+})();
+${INJECTION_MARKER}
+`;
+}
+
+/**
+ * Copy categorized project fonts into Antigravity's resources/antigravity-fonts directory.
+ */
+function syncFontsToResources(targetFontsDir, fontsDir = PROJECT_FONTS_DIR) {
+  const entries = scanLocalFonts(fontsDir);
+  if (entries.length === 0) return 0;
+
+  fs.rmSync(targetFontsDir, { recursive: true, force: true });
+  fs.mkdirSync(targetFontsDir, { recursive: true });
+
+  for (const entry of entries) {
+    const src = path.join(fontsDir, entry.file);
+    const dest = path.join(targetFontsDir, entry.file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(src, dest);
+  }
+  return entries.length;
+}
+
+function findNpxCliPath() {
+  const nodeDir = path.dirname(process.execPath);
+  const candidates = [
+    path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npx-cli.js'),
+    path.join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npx-cli.js'),
+  ];
+  return candidates.find(p => fs.existsSync(p)) || null;
+}
+
+function findNpmCliPath() {
+  const nodeDir = path.dirname(process.execPath);
+  const candidates = [
+    path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ];
+  return candidates.find(p => fs.existsSync(p)) || null;
+}
+
+/**
+ * Inspect whether @electron/asar is locally installed in node_modules or npx is available.
+ */
+function getAsarBackendStatus(options = {}) {
+  const resolveFn = options.resolve || ((pkg) => require.resolve(pkg, { paths: [__dirname] }));
+  let installed = false;
+  try {
+    resolveFn('@electron/asar');
+    installed = true;
+  } catch (e) {}
+
+  const npmCli = options.npmCli !== undefined ? options.npmCli : findNpmCliPath();
+  const npxCli = options.npxCli !== undefined ? options.npxCli : findNpxCliPath();
+  const mode = installed ? 'local' : (npxCli ? 'npx' : 'missing');
+
+  return {
+    installed,
+    mode,
+    hasNpm: Boolean(npmCli),
+    hasNpx: Boolean(npxCli),
+  };
+}
+
+/**
+ * Install @electron/asar locally via npm inside the project directory after explicit user consent.
+ */
+async function installAsarPackage({ cwd = __dirname, stdio = 'pipe' } = {}) {
+  const npmCli = findNpmCliPath();
+  if (npmCli) {
+    await spawnAsync(process.execPath, [npmCli, 'install', '--omit=dev', '--no-audit', '--no-fund'], { stdio, cwd });
+    return { installed: true, via: 'npm-cli' };
+  }
+
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  await spawnAsync(npmCmd, ['install', '--omit=dev', '--no-audit', '--no-fund'], { stdio, cwd, shell: process.platform === 'win32' });
+  return { installed: true, via: 'npm' };
+}
+
+function spawnAsync(command, args, { stdio = 'pipe', shell = false, cwd = undefined } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio, shell, cwd, windowsHide: true });
+    let stderrText = '';
+
+    if (stdio === 'pipe' && child.stderr) {
+      child.stderr.on('data', chunk => { stderrText += chunk; });
+    }
+    child.on('error', reject);
+    child.on('close', code => {
+      if (code === 0) resolve();
+      else reject(new Error(stderrText.trim() || `Command exited with code ${code}`));
+    });
+  });
+}
+
+async function runAsarCommand(subcommand, source, target, stdio = 'pipe') {
+  try {
+    const asar = require('@electron/asar');
+    if (subcommand === 'extract') asar.extractAll(source, target);
+    else await asar.createPackage(source, target);
+    return;
+  } catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND') throw e;
+  }
+
+  const npxCli = findNpxCliPath();
+  if (npxCli) {
+    await spawnAsync(process.execPath, [npxCli, '--yes', '@electron/asar', subcommand, source, target], { stdio });
+    return;
+  }
+
+  await spawnAsync(`npx --yes @electron/asar ${subcommand} "${source}" "${target}"`, [], { stdio, shell: true });
+}
+
+function runAsarExtract(asarFile, destDir, stdio = 'pipe') {
+  return runAsarCommand('extract', asarFile, destDir, stdio);
+}
+
+function runAsarPack(srcDir, destAsar, stdio = 'pipe') {
+  return runAsarCommand('pack', srcDir, destAsar, stdio);
+}
+
+function findMainJs(workDir) {
+  const candidates = [
+    path.join(workDir, 'dist', 'main.js'),
+    path.join(workDir, 'main.js'),
+  ];
+  const direct = candidates.find(p => fs.existsSync(p));
+  if (direct) return direct;
+
+  const files = fs.readdirSync(workDir);
+  const found = files.find(f => f.endsWith('.js') && f.includes('main'));
+  return found ? path.join(workDir, found) : null;
+}
+
+function replaceFileSafely(sourceTemp, targetFile) {
+  if (!fs.existsSync(sourceTemp) || fs.statSync(sourceTemp).size === 0) {
+    throw new Error('Generated archive is missing or empty.');
+  }
+
+  if (fs.existsSync(targetFile)) {
+    fs.rmSync(targetFile, { force: true });
+  }
+  try {
+    fs.renameSync(sourceTemp, targetFile);
+  } catch (e) {
+    fs.copyFileSync(sourceTemp, targetFile);
+    fs.rmSync(sourceTemp, { force: true });
+  }
+}
+
+/**
+ * Inspect patch status for a given app.asar path (or auto-detected path).
+ */
+function getPatchStatus(asarPath, fontsDir = PROJECT_FONTS_DIR) {
+  const families = getFontFamilies(fontsDir);
+  const fontWeights = getFontWeightsByFamily(fontsDir);
+  const asarPkg = getAsarBackendStatus();
+  if (!asarPath) {
+    return {
+      appVersion: APP_VERSION,
+      schemaVersion: PATCH_SCHEMA_VERSION,
+      asarFound: false,
+      asarPath: null,
+      hasBackup: false,
+      patched: false,
+      legacyPatched: false,
+      asarUpdated: false,
+      patchedAppVersion: null,
+      patchVersion: null,
+      antigravityRunning: false,
+      antigravityPids: [],
+      asarPackageInstalled: asarPkg.installed,
+      asarBackend: asarPkg.mode,
+      config: { ...DEFAULT_CONFIG },
+      fonts: families,
+      fontWeights,
+    };
+  }
+
+  const paths = getPaths(asarPath);
+  const runCheck = checkAntigravityRunning(paths.asarPath);
+  const asarExists = fs.existsSync(paths.asarPath);
+  const hasBackup = fs.existsSync(paths.backupPath);
+  let meta = null;
+
+  if (fs.existsSync(paths.metaPath)) {
+    try {
+      meta = JSON.parse(fs.readFileSync(paths.metaPath, 'utf8'));
+    } catch (e) {}
+  }
+
+  const currentAsarSize = asarExists ? fs.statSync(paths.asarPath).size : null;
+  const schemaVer = meta && (meta.schemaVersion || meta.version)
+    ? Number(meta.schemaVersion || meta.version)
+    : null;
+  const patchedAppVersion = meta && typeof meta.appVersion === 'string' ? meta.appVersion : null;
+  const asarUpdated = Boolean(
+    meta &&
+    meta.patchedAsarSize &&
+    currentAsarSize !== null &&
+    currentAsarSize !== Number(meta.patchedAsarSize)
+  );
+  const isCurrent = Boolean(schemaVer && schemaVer >= PATCH_SCHEMA_VERSION && !asarUpdated);
+  const isOutdated = Boolean(
+    asarUpdated ||
+    (hasBackup && !meta) ||
+    (schemaVer && schemaVer < PATCH_SCHEMA_VERSION)
+  );
+
+  return {
+    appVersion: APP_VERSION,
+    schemaVersion: PATCH_SCHEMA_VERSION,
+    asarFound: asarExists,
+    asarPath: paths.asarPath,
+    hasBackup,
+    patched: isCurrent,
+    legacyPatched: isOutdated,
+    asarUpdated,
+    patchedAppVersion,
+    patchVersion: schemaVer,
+    antigravityRunning: runCheck.running,
+    antigravityPids: runCheck.pids,
+    asarPackageInstalled: asarPkg.installed,
+    asarBackend: asarPkg.mode,
+    config: loadConfig(paths.asarPath),
+    fonts: families,
+    fontWeights,
+  };
+}
+
+/**
+ * Patch app.asar, sync fonts into resources/antigravity-fonts, and persist font-config.json.
+ */
+async function applyPatch({ asarPath, config, fontsDir = PROJECT_FONTS_DIR, stdio = 'pipe', onLog = () => {}, allowWhileRunning = false } = {}) {
+  if (!asarPath || !fs.existsSync(asarPath)) {
+    throw new Error('File app.asar peyda nashod.');
+  }
+
+  if (!allowWhileRunning && checkAntigravityRunning(asarPath).running) {
+    throw new Error('Antigravity dar hal-e ejra ast. Lotfan ebteda barname ra kamelan bebandid va dobare talash konid.');
+  }
+
+  const fontEntries = scanLocalFonts(fontsDir);
+  if (fontEntries.length === 0) {
+    throw new Error('Hich font-e .ttf ya .otf dar folder fonts peyda nashod.');
+  }
+
+  const paths = getPaths(asarPath);
+  const normalizedConfig = saveConfig(paths.asarPath, config || loadConfig(paths.asarPath));
+  const preStatus = getPatchStatus(paths.asarPath, fontsDir);
+
+  if (!fs.existsSync(paths.backupPath) || preStatus.asarUpdated) {
+    fs.copyFileSync(paths.asarPath, paths.backupPath);
+    onLog(`✅ File-e asli poshtibangiri shod: ${paths.backupPath}`);
+  } else {
+    onLog('ℹ️ File-e poshtiban az ghabl vojud darad.');
+  }
+
+  const copiedCount = syncFontsToResources(paths.targetFontsDir, fontsDir);
+  onLog(`📁 ${copiedCount} file font be masir-e Antigravity montaghel shod.`);
+
+  if (fs.existsSync(paths.workDir)) {
+    fs.rmSync(paths.workDir, { recursive: true, force: true });
+  }
+  if (fs.existsSync(paths.tempAsarPath)) {
+    fs.rmSync(paths.tempAsarPath, { force: true });
+  }
+
+  try {
+    onLog('📦 Dar hal-e baz kardan-e app.asar...');
+    await runAsarExtract(paths.asarPath, paths.workDir, stdio);
+
+    const mainJsPath = findMainJs(paths.workDir);
+    if (!mainJsPath) {
+      throw new Error('File main.js dar baste-ye app.asar peyda nashod.');
+    }
+
+    onLog(`📝 Taghrigh-e code dar: ${mainJsPath}`);
+    let content = fs.readFileSync(mainJsPath, 'utf8');
+    const markerRegex = /\/\* === ANTIGRAVITY FONT PATCHER === \*\/[\s\S]*?\/\* === ANTIGRAVITY FONT PATCHER === \*\//g;
+    content = content.replace(markerRegex, '').trimEnd();
+
+    const injectionCode = buildInjectionCode(fontEntries, normalizedConfig);
+    fs.writeFileSync(mainJsPath, `${content}\n${injectionCode}`, 'utf8');
+
+    onLog('📦 Dar hal-e bastebandi-e mojadad-e app.asar...');
+    await runAsarPack(paths.workDir, paths.tempAsarPath, stdio);
+    replaceFileSafely(paths.tempAsarPath, paths.asarPath);
+
+    const patchedAsarSize = fs.statSync(paths.asarPath).size;
+    fs.writeFileSync(
+      paths.metaPath,
+      JSON.stringify(
+        {
+          appVersion: APP_VERSION,
+          schemaVersion: PATCH_SCHEMA_VERSION,
+          version: PATCH_SCHEMA_VERSION,
+          patchedAsarSize,
+          patchedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+  } finally {
+    fs.rmSync(paths.workDir, { recursive: true, force: true });
+    fs.rmSync(paths.tempAsarPath, { force: true });
+  }
+
+  return {
+    success: true,
+    appVersion: APP_VERSION,
+    schemaVersion: PATCH_SCHEMA_VERSION,
+    asarPath: paths.asarPath,
+    config: normalizedConfig,
+    fontsCount: fontEntries.length,
+  };
+}
+
+/**
+ * Restore app.asar from app.asar.backup and clean up copied font resources.
+ */
+function restorePatch({ asarPath, onLog = () => {}, allowWhileRunning = false } = {}) {
+  if (!asarPath || !fs.existsSync(asarPath)) {
+    throw new Error('File app.asar peyda nashod.');
+  }
+
+  if (!allowWhileRunning && checkAntigravityRunning(asarPath).running) {
+    throw new Error('Antigravity dar hal-e ejra ast. Lotfan ebteda barname ra kamelan bebandid va dobare talash konid.');
+  }
+
+  const paths = getPaths(asarPath);
+  if (!fs.existsSync(paths.backupPath)) {
+    throw new Error('File-e poshtiban (app.asar.backup) peyda nashod.');
+  }
+
+  try {
+    fs.copyFileSync(paths.backupPath, paths.tempAsarPath);
+    replaceFileSafely(paths.tempAsarPath, paths.asarPath);
+    fs.rmSync(paths.targetFontsDir, { recursive: true, force: true });
+    fs.rmSync(paths.metaPath, { force: true });
+    fs.rmSync(paths.inspectPath, { force: true });
+    onLog('✅ File-e app.asar ba movafaghiyat bazgardani shod.');
+  } finally {
+    fs.rmSync(paths.tempAsarPath, { force: true });
+  }
+
+  return { success: true, asarPath: paths.asarPath };
+}
+
+function getRepositorySlug() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    const url = pkg && pkg.repository && (typeof pkg.repository === 'string' ? pkg.repository : pkg.repository.url);
+    if (typeof url === 'string') {
+      const m = url.match(/github\.com[/:]([^/]+\/[^/.]+?)(?:\.git)?$/i);
+      if (m) return m[1];
+    }
+  } catch (e) {}
+  return 'RahmanTabeshan/Antigravity-UI-Patcher';
+}
+
+function fetchHttpsJson(url, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      {
+        timeout: timeoutMs,
+        headers: {
+          'User-Agent': `antigravity-font-manager/${APP_VERSION}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', chunk => chunks.push(chunk));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try { json = text ? JSON.parse(text) : null; } catch (e) {}
+          resolve({ statusCode: res.statusCode || 0, json });
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error('Request timed out')));
+    req.on('error', reject);
+  });
+}
+
+/**
+ * Check GitHub Releases (with tag fallback) for a newer tool version.
+ */
+async function checkToolUpdate(options = {}) {
+  const repo = options.repo || getRepositorySlug();
+  const currentVersion = options.currentVersion || APP_VERSION;
+  const fetchJson = options.fetchJson || fetchHttpsJson;
+  const fallbackReleaseUrl = `https://github.com/${repo}/releases`;
+
+  try {
+    const relRes = await fetchJson(`https://api.github.com/repos/${repo}/releases/latest`);
+    if (relRes && relRes.statusCode >= 200 && relRes.statusCode < 300 && relRes.json && relRes.json.tag_name) {
+      const latestVersion = String(relRes.json.tag_name).trim().replace(/^v/i, '');
+      const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
+      return {
+        currentVersion,
+        latestVersion,
+        updateAvailable,
+        status: updateAvailable ? 'update_available' : 'up_to_date',
+        releaseUrl: relRes.json.html_url || fallbackReleaseUrl,
+      };
+    }
+
+    if (relRes && relRes.statusCode === 404) {
+      const tagRes = await fetchJson(`https://api.github.com/repos/${repo}/tags?per_page=1`);
+      if (tagRes && tagRes.statusCode >= 200 && tagRes.statusCode < 300 && Array.isArray(tagRes.json) && tagRes.json.length > 0 && tagRes.json[0].name) {
+        const latestVersion = String(tagRes.json[0].name).trim().replace(/^v/i, '');
+        const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
+        return {
+          currentVersion,
+          latestVersion,
+          updateAvailable,
+          status: updateAvailable ? 'update_available' : 'up_to_date',
+          releaseUrl: `https://github.com/${repo}/releases/tag/${encodeURIComponent(tagRes.json[0].name)}`,
+        };
+      }
+      return {
+        currentVersion,
+        latestVersion: null,
+        updateAvailable: false,
+        status: 'unpublished',
+        releaseUrl: fallbackReleaseUrl,
+      };
+    }
+
+    return {
+      currentVersion,
+      latestVersion: null,
+      updateAvailable: false,
+      status: 'error',
+      error: `GitHub API returned status ${relRes ? relRes.statusCode : 'unknown'}`,
+      releaseUrl: fallbackReleaseUrl,
+    };
+  } catch (err) {
+    return {
+      currentVersion,
+      latestVersion: null,
+      updateAvailable: false,
+      status: 'error',
+      error: err.message,
+      releaseUrl: fallbackReleaseUrl,
+    };
+  }
+}
+
+module.exports = {
+  APP_VERSION,
+  PATCH_SCHEMA_VERSION,
+  PROJECT_FONTS_DIR,
+  DEFAULT_CONFIG,
+  CHAT_SIZE_SELECTORS,
+  MIN_FONT_SIZE,
+  MAX_FONT_SIZE,
+  MIN_LINE_HEIGHT,
+  MAX_LINE_HEIGHT,
+  parseSemver,
+  compareSemver,
+  detectFontWeight,
+  detectFamilyAndWeight,
+  scanLocalFonts,
+  getFontFamilies,
+  getFontWeightsByFamily,
+  checkAntigravityRunning,
+  findAsarPath,
+  getPaths,
+  parseTasklistPids,
+  normalizeFontWeight,
+  normalizeLineHeight,
+  normalizeRtlMode,
+  normalizeConfig,
+  loadConfig,
+  saveConfig,
+  buildFontFaceCSS,
+  buildCssFromSpec,
+  buildInjectionCode,
+  syncFontsToResources,
+  getPatchStatus,
+  getAsarBackendStatus,
+  installAsarPackage,
+  applyPatch,
+  restorePatch,
+  getRepositorySlug,
+  checkToolUpdate,
+};
