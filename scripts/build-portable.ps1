@@ -16,6 +16,7 @@ $filesToCopy = @(
   'font-core.js',
   'font-gui.js',
   'font-patcher.js',
+  'region-patcher.js',
   'Antigravity-UI-Patcher.vbs',
   'package.json',
   'README.md',
@@ -32,6 +33,16 @@ foreach ($f in $filesToCopy) {
 }
 
 Copy-Item -Path (Join-Path $rootDir 'fonts') -Destination (Join-Path $stageDir 'fonts') -Recurse -Force
+
+$compilerCandidates = @(
+  (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'),
+  (Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe')
+)
+$compiler = $compilerCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $compiler) { throw 'The Windows C# compiler (csc.exe) is required to build the GUI launcher.' }
+$launcherPath = Join-Path $stageDir 'Antigravity UI Patcher.exe'
+& $compiler /nologo /target:winexe "/out:$launcherPath" /reference:System.Windows.Forms.dll /reference:System.dll (Join-Path $PSScriptRoot 'AntigravityLauncher.cs')
+if ($LASTEXITCODE -ne 0) { throw "Launcher build failed with exit code $LASTEXITCODE" }
 
 Push-Location $stageDir
 try {

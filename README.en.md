@@ -13,7 +13,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Version-v1.9.2-38bdf8?style=flat-square" alt="Version v1.9.2" />
+  <img src="https://img.shields.io/badge/Version-v1.10.0-38bdf8?style=flat-square" alt="Version v1.10.0" />
   <img src="https://img.shields.io/badge/Node.js-18+-22c55e?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 18+" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-64748b?style=flat-square" alt="Platforms" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License MIT" />
@@ -34,6 +34,7 @@
 - ↔️ **Split Conversation & Input Direction:** Choose `Default`, smart bidirectional `Auto (dir="auto")`, or `RTL` independently for the **conversation pane** and **chat input box**, keeping code blocks LTR.
 - 🔄 **Update & Process Checks:** Automatically detects when a re-patch is needed, checks GitHub Releases for newer tool versions, and blocks patching while **Antigravity** is running.
 - 🛡️ **Safe Backup & One-Click Restore:** Creates a backup prior to patching and supports restoring the original state at any time.
+- 🌐 **Region Fix:** Automatically detects **Antigravity**, applies the change from the GUI, and lets you restore it when needed.
 
 > [!IMPORTANT]
 > **Note:** After every update of **Antigravity**, you need to re-run the patch.
@@ -49,10 +50,10 @@
 
 *No `npm install` or internet required during patching — required packages come pre-bundled.*
 
-1. Make sure **Node.js 18+** is installed.
-2. Download and extract `Antigravity-UI-Patcher-v...-portable.zip` from [Releases](https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest).
-3. Close **Antigravity** completely.
-4. Double-click `Antigravity-UI-Patcher.vbs` (or run `npm run gui`).
+1. Install **Node.js 18+** on Windows. Node.js is a system prerequisite and is not included in the package.
+2. Download the latest ZIP from [Releases](https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest) and extract all files together.
+3. Run `Antigravity UI Patcher.exe` from the extracted folder.
+4. Choose the **Fonts & Appearance** or **Region Fix** tab. Close **Antigravity** before applying or restoring changes.
 
 ### 💻 Option 2: Run from Source
 
@@ -65,7 +66,7 @@ npm install   # optional
 npm run gui
 ```
 
-> On Windows, you can launch directly by double-clicking `Antigravity-UI-Patcher.vbs`.
+> On Windows, you can also launch `Antigravity-UI-Patcher.vbs` directly.
 
 ---
 

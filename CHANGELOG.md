@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-09
+### Added
+- Added a dedicated Region Fix tab with automatic Antigravity detection, patch status, apply, and restore controls.
+- Simplified Region Fix messages and removed technical file paths and backup details from the interface.
+- Added a Windows GUI launcher to the portable release package; Node.js remains a system prerequisite and is not bundled.
+- Updated the portable build to include `region-patcher.js`.
+
 ## [1.9.2] - 2026-12-04
 ### Changed
 - Removed `node.exe` bundling from `Antigravity-UI-Patcher.vbs` and `scripts/build-portable.ps1` so the tool stays lightweight and requires system **Node.js 18+**, while `build-portable.ps1` continues bundling pre-installed `@electron/asar` for offline portable use.

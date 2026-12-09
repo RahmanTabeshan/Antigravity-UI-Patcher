@@ -13,7 +13,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Version-v1.9.2-38bdf8?style=flat-square" alt="Version v1.9.2" />
+  <img src="https://img.shields.io/badge/Version-v1.10.0-38bdf8?style=flat-square" alt="Version v1.10.0" />
   <img src="https://img.shields.io/badge/Node.js-18+-22c55e?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 18+" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-64748b?style=flat-square" alt="Platforms" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License MIT" />
@@ -36,6 +36,7 @@
 - ↔️ **جهت‌دهی جداگانه گفتگو و کادر چت:** انتخاب مستقل `پیش‌فرض`، `خودکار` یا <code dir="ltr">RTL</code> برای پنجره گفتگو و کادر تایپ چت، در حالی که کدها همیشه چپ‌چین می‌مانند.
 - 🔄 **بررسی آپدیت و وضعیت اجرا:** تشخیص خودکار نیاز به پچ مجدد، بررسی نسخه جدید از <bdi dir="ltr">GitHub Releases</bdi> و جلوگیری از پچ هنگام باز بودن **Antigravity**.
 - 🛡️ **پشتیبان‌گیری و بازگردانی (Restore):** ذخیره نسخه پشتیبان پیش از اعمال پچ و بازگردانی یک‌کلیکی به حالت اولیه.
+- 🌐 **رفع خطای Region:** شناسایی خودکار **Antigravity**، اعمال تغییر و امکان بازگردانی آن از رابط گرافیکی.
 
 </div>
 
@@ -55,14 +56,14 @@
 
 <div dir="rtl" align="right">
 
-### 📦 روش ۱: استفاده از نسخه آماده (<bdi dir="ltr">Portable ZIP</bdi>)
+### 📦 اجرای نسخه آماده (<bdi dir="ltr">Portable ZIP</bdi>)
 
 *بدون نیاز به <code dir="ltr">npm install</code> یا اینترنت — همه پکیج‌های مورد نیاز از قبل آماده است.*
 
-1. از نصب بودن <code dir="ltr">Node.js 18+</code> مطمئن شوید.
-2. فایل <code dir="ltr">Antigravity-UI-Patcher-v...-portable.zip</code> را از [بخش Releases](https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest) دانلود و استخراج کنید.
-3. **Antigravity** را ببندید.
-4. روی <code dir="ltr">Antigravity-UI-Patcher.vbs</code> دابل‌کلیک کنید (یا <code dir="ltr">npm run gui</code> را بزنید).
+1. <code dir="ltr">Node.js 18+</code> را روی ویندوز نصب کنید؛ Node همراه فایل‌های برنامه نیست.
+2. فایل ZIP نسخهٔ جدید را از [بخش Releases](https://github.com/RahmanTabeshan/Antigravity-UI-Patcher/releases/latest) دانلود و تمام محتویات آن را با هم استخراج کنید.
+3. فایل <code dir="ltr">Antigravity UI Patcher.exe</code> را از پوشهٔ استخراج‌شده اجرا کنید.
+4. از تب‌های «فونت و ظاهر» و «رفع خطای Region» برای انتخاب عملیات استفاده کنید. پیش از اعمال تغییرات، **Antigravity** را ببندید.
 
 ### 💻 روش ۲: اجرا از سورس گیت‌هاب
 
@@ -83,7 +84,7 @@ npm run gui
 
 <div dir="rtl" align="right">
 
-<p dir="rtl" align="right">💡 در ویندوز می‌توانید مستقیم روی <code dir="ltr">Antigravity-UI-Patcher.vbs</code> دابل‌کلیک کنید.</p>
+<p dir="rtl" align="right">💡 اگر فایل اجرایی را اجرا نمی‌کنید، در ویندوز می‌توانید فایل <code dir="ltr">Antigravity-UI-Patcher.vbs</code> را باز کنید.</p>
 
 </div>
 

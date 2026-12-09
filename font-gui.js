@@ -33,6 +33,12 @@ const {
   restorePatch,
   checkToolUpdate,
 } = require('./font-core');
+const {
+  findManagerBinary,
+  getRegionStatus,
+  applyRegionPatch,
+  restoreRegionPatch,
+} = require('./region-patcher');
 
 const DEFAULT_PORT = 4545;
 const MAX_BODY_BYTES = 64 * 1024;
@@ -64,7 +70,7 @@ function buildHtmlPage(fontsDir = PROJECT_FONTS_DIR) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antigravity Font Manager v${APP_VERSION}</title>
+  <title>Antigravity UI Patcher v${APP_VERSION}</title>
   <style>
 ${guiFontFaces}
 
@@ -120,6 +126,72 @@ ${guiFontFaces}
       margin-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
+
+    .page-tabs {
+      display: flex;
+      gap: 6px;
+      width: fit-content;
+      max-width: 100%;
+      padding: 4px;
+      margin: 0 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface);
+    }
+
+    .page-tab {
+      width: auto;
+      margin: 0;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .page-tab.active {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.28);
+      color: var(--accent);
+    }
+
+    .page-view.hidden { display: none; }
+
+    .region-layout { display: grid; gap: 13px; }
+    .region-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .region-card-head, .region-actions, .region-state-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .region-card-head { margin-bottom: 12px; }
+    .region-title { font-size: 14px; font-weight: 700; }
+    .region-subtitle { margin-top: 3px; font-size: 11px; color: var(--muted); line-height: 1.7; }
+    .region-actions button { width: auto; margin: 0; padding: 9px 15px; }
+    .region-state-row { justify-content: flex-start; margin-top: 12px; }
+    .region-warning {
+      padding: 11px 13px;
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      border-radius: 9px;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 11px;
+      line-height: 1.8;
+    }
+    .region-actions { justify-content: flex-start; }
+    .region-actions .btn-region-primary { background: var(--accent-strong); color: #fff; }
+    .region-actions .btn-region-restore { border: 1px solid rgba(239, 68, 68, 0.35); color: var(--err-fg); background: rgba(239,68,68,.08); }
+    .region-actions button:disabled { opacity: .48; cursor: not-allowed; }
 
     .title-wrap h1 {
       margin: 0;
@@ -891,8 +963,8 @@ ${guiFontFaces}
   <div class="card">
     <div class="top-bar">
       <div class="title-wrap">
-        <h1>مدیریت فونت Antigravity</h1>
-        <p>فونت روی کل برنامه و اندازه فقط روی پنجره گفتگو</p>
+        <h1>مدیریت Antigravity</h1>
+      <p>تنظیم فونت و ظاهر، همراه با ابزار رفع خطای Region برای Antigravity</p>
       </div>
       <div class="top-status">
         <span id="asarBadge" class="badge badge-warn">در حال بررسی...</span>
@@ -903,6 +975,12 @@ ${guiFontFaces}
       </div>
     </div>
 
+    <nav class="page-tabs" aria-label="بخش‌های برنامه">
+      <button type="button" class="page-tab active" id="fontTab" onclick="switchPage('fonts')">فونت و ظاهر</button>
+      <button type="button" class="page-tab" id="regionTab" onclick="switchPage('region')">رفع خطای Region</button>
+    </nav>
+
+    <section id="fontsPage" class="page-view">
     <div class="status-panel">
       <div class="status-top">
         <div id="asarPathText" class="asar-path"></div>
@@ -1031,6 +1109,36 @@ ${guiFontFaces}
         </div>
       </div>
     </div>
+    </section>
+
+    <section id="regionPage" class="page-view hidden">
+      <div class="region-layout">
+        <div class="region-card">
+          <div class="region-card-head">
+            <div>
+              <div class="region-title">رفع خطای Region در Antigravity</div>
+              <div class="region-subtitle">وضعیت برنامه را بررسی کنید و در صورت نیاز تغییر را اعمال یا بازگردانی کنید.</div>
+            </div>
+            <span id="regionBadge" class="badge badge-warn">در حال بررسی</span>
+          </div>
+          <div class="region-actions">
+            <button type="button" class="link-btn" onclick="refreshRegionStatus(true)">شناسایی خودکار</button>
+          </div>
+          <div class="region-state-row">
+            <span id="regionStateText" class="section-meta">در حال بررسی Antigravity…</span>
+          </div>
+        </div>
+
+        <div class="region-warning">
+          پیش از اعمال یا بازگردانی تغییر، Antigravity را ببندید. این ابزار فقط تنظیمات محلی را تغییر می‌دهد و دسترسی حساب شما را تغییر نمی‌دهد.
+        </div>
+
+        <div class="region-actions">
+          <button type="button" id="regionApplyButton" class="btn-primary btn-region-primary" onclick="confirmRegionAction('patch')" disabled>اعمال پچ Region</button>
+          <button type="button" id="regionRestoreButton" class="btn-region-restore" onclick="confirmRegionAction('restore')" disabled>بازگردانی نسخهٔ اصلی</button>
+        </div>
+      </div>
+    </section>
   </div>
 
   <div id="toast" class="toast">
@@ -1048,6 +1156,7 @@ ${guiFontFaces}
     let selectedInputRtl = false;
     let savedSnapshot = { uiFont: 'Vazirmatn', uiFontWeight: 400, uiFontSize: '15px', chatLineHeight: 1.65, chatRtl: false, chatInputRtl: false };
     let currentStatus = null;
+    let regionStatus = null;
     let pendingAction = null;
     let isOperating = false;
     let toastTimer = null;
@@ -1478,6 +1587,80 @@ ${guiFontFaces}
       }
     }
 
+    function switchPage(name) {
+      const fonts = name === 'fonts';
+      document.getElementById('fontsPage').classList.toggle('hidden', !fonts);
+      document.getElementById('regionPage').classList.toggle('hidden', fonts);
+      document.getElementById('fontTab').classList.toggle('active', fonts);
+      document.getElementById('regionTab').classList.toggle('active', !fonts);
+      if (!fonts) refreshRegionStatus();
+    }
+
+    function renderRegionStatus(status) {
+      regionStatus = status;
+      const badge = document.getElementById('regionBadge');
+      const stateText = document.getElementById('regionStateText');
+      const applyButton = document.getElementById('regionApplyButton');
+      const restoreButton = document.getElementById('regionRestoreButton');
+      if (!status.found) {
+        badge.className = 'badge badge-warn';
+        badge.textContent = 'نصب پیدا نشد';
+        stateText.textContent = 'Antigravity پیدا نشد؛ نصب برنامه را بررسی کنید و دوباره تلاش کنید.';
+      } else if (status.state === 'patched') {
+        badge.className = 'badge badge-ok';
+        badge.textContent = 'پچ فعال است';
+        stateText.textContent = status.antigravityRunning ? 'Antigravity در حال اجراست؛ برای بازگردانی ابتدا آن را ببندید.' : 'تغییر فعال است.';
+      } else if (status.state === 'unpatched') {
+        badge.className = 'badge badge-info';
+        badge.textContent = 'آمادهٔ پچ';
+        stateText.textContent = status.antigravityRunning ? 'Antigravity باز است؛ قبل از اعمال تغییر آن را ببندید.' : 'Antigravity آمادهٔ اعمال تغییر است.';
+      } else {
+        badge.className = 'badge badge-err';
+        badge.textContent = 'نسخهٔ ناشناخته';
+        stateText.textContent = 'این نسخه پشتیبانی نمی‌شود و امکان اعمال تغییر وجود ندارد.';
+      }
+
+      applyButton.disabled = !status.found || status.state !== 'unpatched' || status.antigravityRunning || status.backupExists;
+      restoreButton.disabled = !status.found || status.state !== 'patched' || !status.backupExists || status.antigravityRunning;
+    }
+
+    async function refreshRegionStatus(notify = false) {
+      try {
+        const r = await fetch('/api/region/status');
+        const status = await r.json();
+        if (!r.ok) throw new Error(status.error || 'خطا در بررسی فایل');
+        renderRegionStatus(status);
+        if (notify) showToast(status.found ? 'وضعیت Antigravity به‌روزرسانی شد.' : 'Antigravity پیدا نشد؛ نصب برنامه را بررسی کنید.', status.found ? 'success' : 'info');
+      } catch (e) {
+        if (notify) showToast('بررسی وضعیت انجام نشد؛ دوباره تلاش کنید.', 'error');
+      }
+    }
+
+    async function confirmRegionAction(action) {
+      if (!regionStatus || !regionStatus.found) { showToast('ابتدا Antigravity را پیدا کنید.', 'error'); return; }
+      if (regionStatus.antigravityRunning) { showToast('ابتدا Antigravity را ببندید.', 'error'); return; }
+      const message = action === 'patch'
+        ? 'تغییر Region در Antigravity اعمال شود؟'
+        : 'تغییرات قبلی بازگردانی شوند؟';
+      if (!window.confirm(message)) return;
+
+      const buttons = [document.getElementById('regionApplyButton'), document.getElementById('regionRestoreButton')];
+      buttons.forEach(button => { button.disabled = true; });
+      showToast(action === 'patch' ? 'در حال اعمال پچ…' : 'در حال بازگردانی…', 'info');
+      try {
+        const r = await fetch('/api/region/' + action, { method: 'POST' });
+        const result = await r.json();
+        if (result.status) renderRegionStatus(result.status);
+        if (!r.ok || !result.success) throw new Error('عملیات انجام نشد.');
+        showToast(action === 'patch' ? 'تغییر اعمال شد؛ Antigravity را دوباره باز کنید.' : 'تغییرات بازگردانی شدند.', 'success');
+      } catch (e) {
+        showToast('عملیات انجام نشد؛ وضعیت Antigravity را بررسی و دوباره تلاش کنید.', 'error');
+        await refreshRegionStatus();
+      } finally {
+        await refreshRegionStatus();
+      }
+    }
+
     async function openFontsFolder() {
       try {
         const r = await fetch('/api/open-fonts', { method: 'POST' });
@@ -1539,6 +1722,7 @@ ${guiFontFaces}
     refreshStatus().catch(() => {
       showToast('❌ خطا در دریافت وضعیت اولیه از سرور.', 'error');
     });
+    refreshRegionStatus();
 
     fontSearch.addEventListener('input', e => renderFontGrid(e.target.value));
     sizeSlider.addEventListener('input', e => setFontSize(e.target.value));
@@ -1549,7 +1733,6 @@ ${guiFontFaces}
     document.getElementById('customAsarInput').addEventListener('keydown', e => {
       if (e.key === 'Enter') setCustomAsar();
     });
-
     function showToast(msg, type) {
       if (toastTimer) {
         clearTimeout(toastTimer);
@@ -1833,7 +2016,18 @@ function openBrowserUrl(url) {
 
 function createAppServer({ initialAsarPath = null, fontsDir = PROJECT_FONTS_DIR, checkUpdateFn = checkToolUpdate, installAsarFn = installAsarPackage } = {}) {
   let currentAsarPath = findAsarPath(initialAsarPath);
+  let currentManagerPath = findManagerBinary();
   let isBusy = false;
+
+  function getRegionSnapshot() {
+    const snapshot = getRegionStatus(currentManagerPath);
+    const resourcesDir = snapshot.managerPath ? path.dirname(path.dirname(snapshot.managerPath)) : null;
+    const managerAsar = resourcesDir ? path.join(resourcesDir, 'app.asar') : null;
+    const runningState = managerAsar && fs.existsSync(managerAsar)
+      ? checkAntigravityRunning(managerAsar)
+      : { running: false, pids: [] };
+    return { ...snapshot, antigravityRunning: runningState.running, antigravityPids: runningState.pids || [] };
+  }
 
   function rejectIfAntigravityRunning(res) {
     const runningState = checkAntigravityRunning(currentAsarPath);
@@ -1919,6 +2113,69 @@ function createAppServer({ initialAsarPath = null, fontsDir = PROJECT_FONTS_DIR,
 
     if (req.method === 'GET' && pathname === '/api/version') {
       sendJson(res, 200, { appVersion: APP_VERSION, schemaVersion: PATCH_SCHEMA_VERSION });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/region/status') {
+      try {
+        if (!currentManagerPath) currentManagerPath = findManagerBinary();
+        sendJson(res, 200, getRegionSnapshot());
+      } catch (e) {
+        sendJson(res, 500, { success: false, error: e.message });
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/region/patch') {
+      if (isBusy) {
+        sendJson(res, 409, { success: false, error: 'عملیات دیگری در حال اجراست؛ کمی صبر کنید.' });
+        return;
+      }
+      isBusy = true;
+      try {
+        if (!currentManagerPath) currentManagerPath = findManagerBinary();
+        if (!currentManagerPath) {
+          sendJson(res, 404, { success: false, error: 'Antigravity پیدا نشد.' });
+          return;
+        }
+        const status = getRegionSnapshot();
+        if (status.antigravityRunning) {
+          sendJson(res, 409, { success: false, error: 'Antigravity باز است. ابتدا آن را ببندید.', status });
+          return;
+        }
+        const result = applyRegionPatch(currentManagerPath);
+        sendJson(res, 200, { ...result, status: getRegionSnapshot() });
+      } catch (e) {
+        sendJson(res, 500, { success: false, error: e.message });
+      } finally {
+        isBusy = false;
+      }
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/region/restore') {
+      if (isBusy) {
+        sendJson(res, 409, { success: false, error: 'عملیات دیگری در حال اجراست؛ کمی صبر کنید.' });
+        return;
+      }
+      isBusy = true;
+      try {
+        if (!currentManagerPath) {
+          sendJson(res, 404, { success: false, error: 'Antigravity پیدا نشد.' });
+          return;
+        }
+        const status = getRegionSnapshot();
+        if (status.antigravityRunning) {
+          sendJson(res, 409, { success: false, error: 'Antigravity باز است. ابتدا آن را ببندید.', status });
+          return;
+        }
+        const result = restoreRegionPatch(currentManagerPath);
+        sendJson(res, 200, { ...result, status: getRegionSnapshot() });
+      } catch (e) {
+        sendJson(res, 500, { success: false, error: e.message });
+      } finally {
+        isBusy = false;
+      }
       return;
     }
 

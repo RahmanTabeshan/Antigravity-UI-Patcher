@@ -1,7 +1,7 @@
 {
   "name": "antigravity-font-manager",
-  "version": "1.9.2",
-  "description": "Local Persian/Arabic font manager and Electron app.asar patcher (CLI & GUI) for Antigravity",
+  "version": "1.10.0",
+  "description": "Persian/Arabic typography manager and local Region fix GUI for Antigravity",
   "main": "font-core.js",
   "repository": {
     "type": "git",
